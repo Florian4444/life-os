@@ -30,6 +30,8 @@ export const fmtWeekday = (k: DayKey): string => cap(fmt(k, 'EEE'));
 export const fmtTime = (ts: number): string => format(ts, 'HH:mm');
 export const fmtDateTime = (ts: number): string => format(ts, "d MMM yyyy 'à' HH:mm", { locale: fr });
 
+export const fmtDay = (k: DayKey): string => cap(fmt(k, 'EEE d MMM'));
+
 export function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -63,4 +65,13 @@ export function durationLabel(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
+/** Heure saisie librement (« 9 », « 930 », « 9h30 », « 09:30 ») → HH:mm, ou null si incompréhensible. */
+export function parseTime(raw: string): string | null {
+  const m = /^(\d{1,2})(?:\s*[h:.]\s*(\d{1,2})?)?$/i.exec(raw.trim()) ?? /^(\d{1,2})(\d{2})$/.exec(raw.trim());
+  if (!m) return null;
+  const h = +m[1];
+  const min = +(m[2] ?? 0);
+  return h < 24 && min < 60 ? toHHMM(h * 60 + min) : null;
 }

@@ -90,3 +90,31 @@ export function overlaps(tasks: Task[]): [string, string][] {
   }
   return out;
 }
+
+export interface NextAction {
+  task: Task;
+  when: 'now' | 'soon' | 'late' | 'free' | 'later'; // pourquoi cette action est proposée
+  minutes: number; // écart avec maintenant, en minutes (0 si sans horaire)
+}
+
+const SOON = 60;
+
+/**
+ * Prochaine action de la journée, avec une règle simple et toujours expliquée à l'écran :
+ * ce qui est en cours, puis ce qui commence dans l'heure, puis ce qui aurait dû être fait,
+ * puis les tâches sans horaire (priorité, puis ordre choisi), et enfin ce qui vient plus tard.
+ */
+export function nextAction(tasks: Task[], now: number): NextAction | null {
+  const open = tasks.filter((t) => (t.kind === 'task' ? !t.done : !!t.start && toMinutes(t.start) + t.duration > now));
+  const timed = open.filter((t) => t.start).map((t) => ({ t, at: toMinutes(t.start!) })).sort((a, b) => a.at - b.at);
+  const current = timed.find(({ t, at }) => at <= now && at + Math.max(5, t.duration) > now);
+  if (current) return { task: current.t, when: 'now', minutes: now - current.at };
+  const soon = timed.find(({ at }) => at > now && at - now <= SOON);
+  if (soon) return { task: soon.t, when: 'soon', minutes: soon.at - now };
+  const late = timed.filter(({ at }) => at <= now).sort((a, b) => RANK[a.t.priority] - RANK[b.t.priority] || a.at - b.at)[0];
+  if (late) return { task: late.t, when: 'late', minutes: now - late.at };
+  const free = open.filter((t) => !t.start).sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.order - b.order)[0];
+  if (free) return { task: free, when: 'free', minutes: 0 };
+  const later = timed.find(({ at }) => at > now);
+  return later ? { task: later.t, when: 'later', minutes: later.at - now } : null;
+}

@@ -1,4 +1,4 @@
-import { CalendarClock, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUp, CalendarClock, Hourglass, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db } from '../db/db';
@@ -6,10 +6,12 @@ import type { AreaId, Goal, GoalStep, Habit, HabitFrequency, Horizon, Priority, 
 import {
   createGoal, createHabit, createTask, deleteGoal, deleteHabit, deleteTask, toggleTask, updateGoal, updateHabit, updateTask,
 } from '../db/repo';
-import { areaColor } from '../lib/areas';
+import { areaColor, areaLabel } from '../lib/areas';
 import { durationLabel, fmtShort, shiftKey, todayKey } from '../lib/dates';
 import { HORIZONS } from '../lib/goals';
 import { uid } from '../lib/id';
+import { DatePicker, NumberField, Select, Slider, Switch, TimePicker } from './controls';
+import { HABIT_ICONS, HabitIcon, PriorityTag } from './icons';
 import { AreaSelect, Check2, Field, Modal, PrioritySelect, Seg, useConfirm, useToast } from './ui';
 
 /* ---------- Tâche / événement ---------- */
@@ -39,43 +41,30 @@ export function TaskEditor({ task, defaults, onClose }: { task?: Task; defaults?
       </>}>
       <Seg value={f.kind ?? 'task'} onChange={(kind) => set({ kind, ...(kind === 'event' && !f.start ? { start: '12:00', priority: 'high' } : {}) })}
         options={[{ id: 'task', label: 'Tâche' }, { id: 'event', label: 'Événement important' }]} />
-      <input className="input title" placeholder={f.kind === 'event' ? 'Nom de l\'événement' : 'Que faut-il faire ?'} value={f.title ?? ''}
+      <input className="input title" data-autofocus aria-label="Intitulé" placeholder={f.kind === 'event' ? 'Nom de l\'événement' : 'Que faut-il faire ?'} value={f.title ?? ''}
         onChange={(e) => set({ title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
-      <div className="grid grid-3">
-        <Field label="Date">
-          <input className="input" type="date" value={f.date ?? ''} onChange={(e) => set({ date: e.target.value || null })} />
-        </Field>
-        <Field label="Heure">
-          <input className="input" type="time" value={f.start ?? ''} onChange={(e) => set({ start: e.target.value || null })} />
-        </Field>
-        <Field label="Durée (min)">
-          <input className="input" type="number" min={5} step={5} value={f.duration ?? 30} onChange={(e) => set({ duration: Math.max(5, +e.target.value || 30) })} />
-        </Field>
+      <div className="grid grid-fields">
+        <Field label="Date"><DatePicker value={f.date ?? null} clearable onChange={(date) => set({ date, ...(date ? {} : { start: null, reminder: null }) })} /></Field>
+        <Field label="Heure"><TimePicker value={f.start ?? null} clearable onChange={(start) => set({ start, ...(start ? {} : { reminder: null }) })} /></Field>
+        <Field label="Durée" group><NumberField label="Durée en minutes" unit="min" min={5} max={1440} step={5} value={f.duration ?? 30} onChange={(v) => set({ duration: v ?? 30 })} /></Field>
       </div>
       <div className="row gap-4 wrap">
-        <button className="btn sm ghost" onClick={() => set({ date: todayKey() })}>Aujourd'hui</button>
-        <button className="btn sm ghost" onClick={() => set({ date: shiftKey(todayKey(), 1) })}>Demain</button>
-        <button className="btn sm ghost" onClick={() => set({ date: null, start: null })}>Sans date</button>
+        {[{ l: 'Aujourd\'hui', d: todayKey() }, { l: 'Demain', d: shiftKey(todayKey(), 1) }, { l: 'Sans date', d: null }].map((x) => (
+          <button key={x.l} type="button" className={`btn sm ${(f.date ?? null) === x.d ? 'on' : ''}`} aria-pressed={(f.date ?? null) === x.d}
+            onClick={() => set({ date: x.d, ...(x.d ? {} : { start: null, reminder: null }) })}>{x.l}</button>
+        ))}
       </div>
-      <div className="grid grid-3">
-        <Field label="Priorité"><PrioritySelect value={f.priority ?? 'medium'} onChange={(priority: Priority) => set({ priority })} /></Field>
+      <Field label="Priorité" group><PrioritySelect value={f.priority ?? 'medium'} onChange={(priority: Priority) => set({ priority })} /></Field>
+      <div className="grid grid-2">
         <Field label="Domaine"><AreaSelect value={f.area ?? 'personal'} onChange={(area: AreaId) => set({ area })} /></Field>
-        <Field label="Rappel">
-          <select className="select" value={f.reminder ?? ''} disabled={!f.start} onChange={(e) => set({ reminder: e.target.value === '' ? null : +e.target.value })}>
-            <option value="">Aucun</option>
-            <option value="0">À l'heure</option>
-            <option value="10">10 min avant</option>
-            <option value="30">30 min avant</option>
-            <option value="60">1 h avant</option>
-          </select>
+        <Field label={f.start ? 'Rappel' : 'Rappel (choisissez d\'abord une heure)'}>
+          <Select value={f.reminder ?? -1} disabled={!f.start} onChange={(v) => set({ reminder: v === -1 ? null : v })}
+            options={[{ id: -1, label: 'Aucun' }, { id: 0, label: 'À l\'heure' }, { id: 10, label: '10 min avant' }, { id: 30, label: '30 min avant' }, { id: 60, label: '1 h avant' }]} />
         </Field>
       </div>
       {f.kind === 'task' && !!goals?.length && (
         <Field label="Contribue à l'objectif">
-          <select className="select" value={f.goalId ?? ''} onChange={(e) => set({ goalId: e.target.value || null })}>
-            <option value="">Aucun</option>
-            {goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-          </select>
+          <Select value={f.goalId ?? ''} onChange={(v) => set({ goalId: v || null })} options={[{ id: '', label: 'Aucun' }, ...goals.map((g) => ({ id: g.id, label: g.title }))]} />
         </Field>
       )}
       <Field label="Notes">
@@ -86,29 +75,36 @@ export function TaskEditor({ task, defaults, onClose }: { task?: Task; defaults?
   );
 }
 
-export function TaskRow({ task, onEdit, showDate, handle, extra }: { task: Task; onEdit: () => void; showDate?: boolean; handle?: React.ReactNode; extra?: React.ReactNode }) {
+/**
+ * Ligne de tâche. L'heure, la durée et la priorité ont chacune leur place : en colonnes quand la liste est large,
+ * sur une seconde ligne quand elle est étroite (voir .task dans app.css).
+ */
+export function TaskRow({ task, onEdit, showDate, handle, extra, leaving }: {
+  task: Task; onEdit: () => void; showDate?: boolean; handle?: React.ReactNode; extra?: React.ReactNode; leaving?: boolean;
+}) {
   const toast = useToast();
   const isEvent = task.kind === 'event';
+  const done = task.done && !isEvent;
   return (
-    <div className="item">
+    <div className={`task ${done ? 'done' : ''} ${leaving ? 'leaving' : ''}`}>
       {handle}
       {isEvent
-        ? <span className="check" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} title="Événement"><CalendarClock size={12} /></span>
-        : <Check2 on={task.done} label={task.done ? 'Marquer comme à faire' : 'Marquer comme terminée'} onClick={async () => { await toggleTask(task); if (!task.done) toast('Bien joué !'); }} />}
-      <button className="grow" onClick={onEdit} style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', minWidth: 0 }}>
-        <div className={`ellipsis ${task.done && !isEvent ? 'strike' : ''}`} style={{ fontWeight: 500 }}>{task.title}</div>
-        <div className="row gap-4 tiny faint">
-          <span className="dot" style={{ width: 6, height: 6, borderRadius: 3, background: areaColor(task.area), display: 'inline-block' }} />
-          {task.start && <span className="tabular">{task.start}</span>}
-          <span>{durationLabel(task.duration)}</span>
-          {showDate && task.date && <span>· {fmtShort(task.date)}</span>}
-          {showDate && !task.date && <span>· Non planifiée</span>}
-        </div>
+        ? <span className="check static" title="Événement"><CalendarClock size={18} aria-label="Événement" /></span>
+        : <Check2 on={task.done} label={task.done ? 'Marquer comme à faire' : 'Marquer comme terminée'} onClick={async () => {
+          await toggleTask(task);
+          if (!task.done) toast('Tâche terminée', { label: 'Annuler', run: () => toggleTask({ ...task, done: true }) });
+        }} />}
+      <button className="task-main" onClick={onEdit} aria-label={`Modifier : ${task.title}`}>
+        <span className="task-title"><span>{task.title}</span></span>
+        <span className="task-meta">
+          <span className="task-time tabular">{task.start ?? <span className="none">–</span>}</span>
+          <span className="task-dur tabular"><Hourglass size={12} aria-hidden />{durationLabel(task.duration)}</span>
+          {!isEvent && <PriorityTag priority={task.priority} />}
+          <span className="task-area"><span className="dot" style={{ background: areaColor(task.area) }} /><span>{areaLabel(task.area)}</span></span>
+          {showDate && <span>{task.date ? fmtShort(task.date) : 'Sans date'}</span>}
+        </span>
       </button>
-      <span className="meta">
-        {!isEvent && <span className={`prio ${task.priority}`} title={`Priorité ${task.priority === 'high' ? 'haute' : task.priority === 'medium' ? 'moyenne' : 'basse'}`} />}
-        <span className="actions">{extra}<button className="btn ghost sm icon" onClick={onEdit} aria-label="Modifier"><Pencil size={14} /></button></span>
-      </span>
+      <span className="task-actions">{extra}<button className="btn ghost sm icon edit" onClick={onEdit} aria-label={`Modifier ${task.title}`} title="Modifier"><Pencil size={15} /></button></span>
     </div>
   );
 }
@@ -143,31 +139,26 @@ export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void
         <button className="btn ghost" onClick={onClose}>Annuler</button>
         <button className="btn primary" onClick={save} disabled={!f.title?.trim()}>{goal ? 'Enregistrer' : 'Créer'}</button>
       </>}>
-      <input className="input title" placeholder="Quel est votre objectif ?" value={f.title ?? ''} onChange={(e) => set({ title: e.target.value })} />
+      <input className="input title" data-autofocus aria-label="Intitulé" placeholder="Quel est votre objectif ?" value={f.title ?? ''} onChange={(e) => set({ title: e.target.value })} />
       <textarea className="textarea" style={{ minHeight: 60 }} placeholder="Pourquoi est-ce important pour vous ? (facultatif)" value={f.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
       <div className="row wrap gap-12">
         <Seg value={f.horizon ?? 'month'} onChange={(horizon: Horizon) => set({ horizon })} options={HORIZONS.map((h) => ({ id: h.id, label: h.label }))} />
         <Seg value={f.scope ?? 'personal'} onChange={(scope) => set({ scope })} options={[{ id: 'personal', label: 'Personnel' }, { id: 'professional', label: 'Professionnel' }]} />
       </div>
-      <div className="grid grid-3">
+      <div className="grid grid-2">
         <Field label="Domaine"><AreaSelect value={f.area ?? 'personal'} onChange={(area) => set({ area })} /></Field>
-        <Field label="Échéance"><input className="input" type="date" value={f.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || null })} /></Field>
-        <Field label="Prioritaire">
-          <select className="select" value={f.pinned ? '1' : '0'} onChange={(e) => set({ pinned: e.target.value === '1' })}>
-            <option value="0">Non</option><option value="1">Oui (tableau de bord)</option>
-          </select>
-        </Field>
+        <Field label="Échéance"><DatePicker label="Échéance" value={f.targetDate ?? null} clearable onChange={(targetDate) => set({ targetDate })} /></Field>
       </div>
+      <Switch on={!!f.pinned} onChange={(pinned) => set({ pinned })} hint="Affiché en premier sur le tableau de bord">Objectif prioritaire</Switch>
       <div className="col">
         <span className="small muted" style={{ fontWeight: 550 }}>Étapes ({steps.filter((s) => s.done).length}/{steps.length})</span>
         <div className="list">
           {steps.map((s: GoalStep, i) => (
             <div className="item" key={s.id}>
-              <GripVertical size={14} className="faint" />
               <Check2 on={s.done} label="Étape faite" onClick={() => set({ steps: steps.map((x) => x.id === s.id ? { ...x, done: !x.done, doneAt: !x.done ? Date.now() : null } : x) })} />
               <input className="input bare grow" value={s.title} onChange={(e) => set({ steps: steps.map((x) => x.id === s.id ? { ...x, title: e.target.value } : x) })} />
               <div className="row gap-4">
-                <button className="btn ghost sm icon" disabled={i === 0} aria-label="Monter" onClick={() => { const a = [...steps]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ steps: a }); }}>↑</button>
+                <button className="btn ghost sm icon" disabled={i === 0} aria-label="Monter l'étape" onClick={() => { const a = [...steps]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ steps: a }); }}><ArrowUp size={14} /></button>
                 <button className="btn ghost sm icon" aria-label="Retirer l'étape" onClick={() => set({ steps: steps.filter((x) => x.id !== s.id) })}><X size={14} /></button>
               </div>
             </div>
@@ -179,7 +170,7 @@ export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void
         </div>
         {!steps.length && (
           <Field label={`Avancement manuel : ${f.manualProgress ?? 0} %`}>
-            <input type="range" min={0} max={100} step={5} value={f.manualProgress ?? 0} onChange={(e) => set({ manualProgress: +e.target.value })} />
+            <Slider value={f.manualProgress ?? 0} label="Avancement" format={(v) => `${v} %`} onChange={(manualProgress) => set({ manualProgress })} />
           </Field>
         )}
       </div>
@@ -190,7 +181,6 @@ export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void
 
 /* ---------- Habitude ---------- */
 
-const EMOJIS = ['✨', '🧘', '📖', '🏃', '💪', '🚶', '💧', '🥗', '🍎', '😴', '🌙', '☀️', '✍️', '🎯', '🧠', '🎸', '🎨', '💶', '📵', '🧹', '🙏', '❤️', '📞', '🌱', '🦷', '💊', '🧑‍💻', '🗣️', '🚴', '🏊'];
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 export function HabitEditor({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
@@ -216,15 +206,15 @@ export function HabitEditor({ habit, onClose }: { habit?: Habit; onClose: () => 
         <button className="btn primary" onClick={save} disabled={!f.name?.trim()}>{habit ? 'Enregistrer' : 'Créer'}</button>
       </>}>
       <div className="row">
-        <span style={{ fontSize: 28, width: 48, height: 48, display: 'grid', placeItems: 'center', borderRadius: 14, background: 'var(--surface-2)' }}>{f.icon}</span>
-        <input className="input title" placeholder="Ex. Méditer 10 minutes" value={f.name ?? ''} onChange={(e) => set({ name: e.target.value })} />
+        <span className="tile-icon lg"><HabitIcon icon={f.icon ?? '✨'} size={22} /></span>
+        <input className="input title" data-autofocus aria-label="Nom de l'habitude" placeholder="Ex. Méditer 10 minutes" value={f.name ?? ''} onChange={(e) => set({ name: e.target.value })} />
       </div>
-      <div className="emoji-grid">
-        {EMOJIS.map((e) => <button key={e} type="button" className={f.icon === e ? 'on' : ''} onClick={() => set({ icon: e })} aria-label={`Icône ${e}`}>{e}</button>)}
+      <div className="icon-grid" role="group" aria-label="Icône">
+        {HABIT_ICONS.map((h) => <button key={h.key} type="button" className={f.icon === h.key ? 'on' : ''} onClick={() => set({ icon: h.key })} aria-pressed={f.icon === h.key} aria-label={h.label} title={h.label}><HabitIcon icon={h.key} /></button>)}
       </div>
-      <Field label="Fréquence">
+      <Field label="Fréquence" group>
         <Seg value={freq.type} onChange={(type) => set({ frequency: type === 'daily' ? { type } : type === 'weekly' ? { type, times: 3 } : { type, days: [1, 2, 3, 4, 5] } })}
-          options={[{ id: 'daily', label: 'Chaque jour' }, { id: 'weekdays', label: 'Certains jours' }, { id: 'weekly', label: 'X fois / semaine' }]} />
+          options={[{ id: 'daily', label: 'Chaque jour' }, { id: 'weekdays', label: 'Certains jours' }, { id: 'weekly', label: 'Par semaine' }]} />
       </Field>
       {freq.type === 'weekdays' && (
         <div className="week-dots">
@@ -236,11 +226,11 @@ export function HabitEditor({ habit, onClose }: { habit?: Habit; onClose: () => 
         </div>
       )}
       {freq.type === 'weekly' && (
-        <Seg value={freq.times} onChange={(times) => set({ frequency: { type: 'weekly', times } })} options={[1, 2, 3, 4, 5, 6].map((n) => ({ id: n, label: `${n}×` }))} />
+        <Seg value={freq.times} onChange={(times) => set({ frequency: { type: 'weekly', times } })} options={[1, 2, 3, 4, 5, 6].map((n) => ({ id: n, label: `${n} fois` }))} />
       )}
       <div className="grid grid-2">
         <Field label="Domaine"><AreaSelect value={f.area ?? 'health'} onChange={(area) => set({ area })} /></Field>
-        <Field label="Rappel (facultatif)"><input className="input" type="time" value={f.reminderTime ?? ''} onChange={(e) => set({ reminderTime: e.target.value || null })} /></Field>
+        <Field label="Rappel (facultatif)"><TimePicker label="Rappel" value={f.reminderTime ?? null} clearable onChange={(reminderTime) => set({ reminderTime })} /></Field>
       </div>
       {node}
     </Modal>

@@ -5,22 +5,25 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  AlertTriangle, ArrowRight, CalendarArrowUp, ChevronLeft, ChevronRight, Clock, GripVertical, Inbox, Lightbulb, Plus, Wand2,
+  AlertTriangle, ArrowRight, CalendarArrowUp, ChevronLeft, ChevronRight, Clock, CornerDownLeft, GripVertical, Inbox, Lightbulb, ListTodo, Wand2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { Task } from '../db/schema';
 import { createTask, reorderTasks, updateTask } from '../db/repo';
 import { TaskEditor, TaskRow } from '../components/editors';
+import { DatePicker } from '../components/controls';
 import { Page } from '../components/layout';
 import { Card, Empty, Modal, Progress, useToast } from '../components/ui';
 import {
-  durationLabel, fmtLong, nowMinutes, shiftKey, toMinutes,
+  cap, durationLabel, fmt, nowMinutes, shiftKey, toHHMM, toMinutes,
 } from '../lib/dates';
+import { areaColor } from '../lib/areas';
 import { dayLoad, overlaps, planDay } from '../lib/planner';
-import { useToday } from '../lib/hooks';
+import { useIsMobile, useJustDone, useToday } from '../lib/hooks';
 import { usePrefs } from '../lib/settings';
+import { count } from '../lib/text';
 
 export default function Today() {
   const today = useToday();
@@ -34,7 +37,7 @@ export default function Today() {
   const overdue = useLiveQuery(() => db.tasks.where('date').below(today).filter((t) => !t.done && t.kind === 'task').toArray(), [today]);
   const health = useLiveQuery(() => db.health.get(date), [date]);
   const [edit, setEdit] = useState<Task | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Partial<Task> | null>(null);
   const [quick, setQuick] = useState('');
   const [plan, setPlan] = useState<{ placed: Record<string, string>; overflow: string[] } | null>(null);
 
@@ -45,9 +48,12 @@ export default function Today() {
   );
 
   const all = tasks ?? [];
-  const todo = useMemo(() => all.filter((t) => !t.done && t.kind === 'task').sort((a, b) => a.order - b.order), [all]);
+  const just = useJustDone(tasks);
+  const todo = all.filter((t) => !t.done && t.kind === 'task').sort(byOrder);
+  // Une tâche tout juste cochée reste visible un instant, le temps du retour visuel.
+  const listed = all.filter((t) => t.kind === 'task' && (!t.done || just.has(t.id))).sort(byOrder);
   const done = all.filter((t) => t.done && t.kind === 'task').sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
-  const events = all.filter((t) => t.kind === 'event').sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+  const events = all.filter((t) => t.kind === 'event');
   const totalTasks = todo.length + done.length;
   const pct = totalTasks ? (done.length / totalTasks) * 100 : 0;
 
@@ -73,8 +79,8 @@ export default function Today() {
   const isToday = date === today;
   const suggestions: { icon: typeof Lightbulb; text: string; action?: { label: string; run: () => void } }[] = [];
   if (isToday && overdue?.length) suggestions.push({
-    icon: AlertTriangle, text: `${overdue.length} tâche${overdue.length > 1 ? 's' : ''} en retard des jours précédents.`,
-    action: { label: 'Reporter ici', run: async () => { for (const t of overdue) await updateTask(t.id, { date: today, start: null }); toast('Tâches reportées à aujourd\'hui'); } },
+    icon: AlertTriangle, text: `${count(overdue.length, 'tâche')} en retard des jours précédents.`,
+    action: { label: 'Reprendre aujourd\'hui', run: async () => { for (const t of overdue) await updateTask(t.id, { date: today, start: null }); toast('Tâches reportées à aujourd\'hui'); } },
   });
   const dayOver = isToday && nowMinutes() >= toMinutes(prefs.dayEnd) - 15;
   if (dayOver && todo.length) suggestions.push({
@@ -82,70 +88,77 @@ export default function Today() {
     action: { label: 'Reporter à demain', run: async () => { for (const t of todo) await updateTask(t.id, { date: shiftKey(today, 1), start: null }); toast('Reporté à demain'); } },
   });
   if (unscheduled.length && !dayOver) suggestions.push({
-    icon: Wand2, text: `${unscheduled.length} tâche${unscheduled.length > 1 ? 's' : ''} sans horaire. Je peux les placer dans vos créneaux libres, priorités hautes d'abord.`,
+    icon: Wand2, text: `${count(unscheduled.length, 'tâche')} sans horaire. Je peux les placer dans vos créneaux libres, priorités hautes d'abord.`,
     action: { label: 'Organiser', run: () => setPlan(planDay(all, { dayStart: prefs.dayStart, dayEnd: prefs.dayEnd, notBefore: isToday ? nowMinutes() : 0 })) },
   });
   if (load.planned > load.available * 0.85) suggestions.push({ icon: AlertTriangle, text: `Journée chargée : ${durationLabel(load.planned)} prévues pour ${durationLabel(load.available)} disponibles. Reportez ce qui peut attendre.` });
   if (highs > 3) suggestions.push({ icon: Lightbulb, text: `${highs} priorités hautes : gardez-en 3 au maximum pour qu'elles restent des priorités.` });
-  if (clashes.length) suggestions.push({ icon: Clock, text: `${clashes.length} chevauchement${clashes.length > 1 ? 's' : ''} d'horaires dans la journée.` });
+  if (clashes.length) suggestions.push({ icon: Clock, text: `${count(clashes.length, 'chevauchement')} d'horaires dans la journée.` });
   if (health?.energy && health.energy <= 2 && todo.length) suggestions.push({ icon: Lightbulb, text: 'Énergie basse aujourd\'hui : une seule tâche exigeante, idéalement tôt, puis des tâches légères.' });
   if (!suggestions.length && todo.length) suggestions.push({ icon: Lightbulb, text: 'Commencez par la tâche la plus importante avant d\'ouvrir vos messages.' });
 
+  const list = listed.length ? (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={listed.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+        <div className="list tasks">
+          {listed.map((t) => (
+            <SortableTask key={t.id} task={t} leaving={just.has(t.id)} onEdit={() => setEdit(t)}
+              onTomorrow={async () => { await updateTask(t.id, { date: shiftKey(date, 1), start: null }); toast('Reportée au lendemain', { label: 'Annuler', run: () => updateTask(t.id, { date: t.date, start: t.start }) }); }} />
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  ) : tasks && <Empty title={done.length ? 'Tout est terminé' : 'Aucune tâche prévue'}>{done.length ? 'Profitez-en, ou avancez sur un objectif.' : `Ajoutez ce qui compte vraiment ${isToday ? 'aujourd\'hui' : 'ce jour-là'}.`}</Empty>;
+
   return (
-    <Page title={isToday ? 'Aujourd\'hui' : fmtLong(date)} sub={isToday ? fmtLong(date) : 'Planning du jour'}
-      actions={
-        <div className="row gap-4">
-          <button className="btn icon" onClick={() => setDate(shiftKey(date, -1))} aria-label="Jour précédent"><ChevronLeft size={16} /></button>
+    <Page title={isToday ? 'Aujourd\'hui' : cap(fmt(date, 'EEEE d MMMM'))} 
+      add={{ label: 'Nouvelle tâche', run: () => setAdding({ date }) }}
+      toolbar={
+        <div className="date-nav">
+          <button className="btn icon" onClick={() => setDate(shiftKey(date, -1))} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
+          <DatePicker compact label="Jour affiché" value={date} onChange={(d) => d && setDate(d)} />
+          <button className="btn icon" onClick={() => setDate(shiftKey(date, 1))} aria-label="Jour suivant"><ChevronRight size={18} /></button>
           {!isToday && <button className="btn" onClick={() => setDate(today)}>Aujourd'hui</button>}
-          <input type="date" className="input" style={{ width: 150 }} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Choisir la date" />
-          <button className="btn icon" onClick={() => setDate(shiftKey(date, 1))} aria-label="Jour suivant"><ChevronRight size={16} /></button>
         </div>
       }>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="row between wrap gap-12">
-          <div className="col gap-4 grow" style={{ minWidth: 220 }}>
-            <div className="row between"><strong>Progression</strong><span className="muted tabular">{done.length}/{totalTasks} tâches · {Math.round(pct)} %</span></div>
-            <Progress value={pct} />
+      <section className="day-bar" aria-label="Résumé de la journée">
+        <div className="day-main">
+          <span className="figure">{totalTasks ? <>{Math.round(pct)}<small> %</small></> : '–'}</span>
+          <div className="grow col gap-4">
+            <span className="small muted">{totalTasks ? `${done.length} ${done.length > 1 ? 'tâches terminées' : 'tâche terminée'} sur ${totalTasks}` : 'Aucune tâche prévue'}</span>
+            <Progress value={pct} label="Tâches terminées" />
           </div>
-          <span className="small muted">{durationLabel(load.planned)} planifiées · {events.length} événement{events.length > 1 ? 's' : ''}</span>
         </div>
-      </div>
+        <dl>
+          <div><dt>Temps prévu</dt><dd>{load.planned ? durationLabel(load.planned) : '–'}</dd></div>
+          <div><dt>Plage du jour</dt><dd>{durationLabel(load.available)}</dd></div>
+          <div><dt>{events.length > 1 ? 'Événements' : 'Événement'}</dt><dd>{events.length || 'Aucun'}</dd></div>
+        </dl>
+      </section>
 
-      <div className="split">
+      <div className="split today">
         <div className="col gap-16">
-          <Card title="À faire" actions={<button className="btn sm" onClick={() => setAdding(true)}><Plus size={14} />Détaillée</button>}>
-            <div className="row" style={{ marginBottom: 8 }}>
-              <input className="input" placeholder="Ajouter une tâche puis Entrée…" value={quick} onChange={(e) => setQuick(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') addQuick(); }} aria-label="Nouvelle tâche" />
-              <button className="btn primary icon" onClick={addQuick} aria-label="Ajouter"><Plus size={16} /></button>
-            </div>
-            {todo.length ? (
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-                <SortableContext items={todo.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                  <div className="list">
-                    {todo.map((t) => (
-                      <SortableTask key={t.id} task={t} onEdit={() => setEdit(t)}
-                        onTomorrow={async () => { await updateTask(t.id, { date: shiftKey(date, 1), start: null }); toast('Déplacée au lendemain'); }} />
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            ) : <Empty title={done.length ? 'Tout est terminé 🎉' : 'Aucune tâche prévue'}>{done.length ? 'Profitez-en, ou avancez sur un objectif.' : 'Ajoutez ce qui compte vraiment aujourd\'hui.'}</Empty>}
+          <Card title="À faire" icon={<ListTodo size={16} />}>
+            <form className="quick-add" onSubmit={(e) => { e.preventDefault(); addQuick(); }}>
+              <input className="input" placeholder="Écrire une tâche…" value={quick} onChange={(e) => setQuick(e.target.value)} aria-label="Ajout rapide d'une tâche" enterKeyHint="done" />
+              <button className="btn icon" type="submit" disabled={!quick.trim()} aria-label="Ajouter cette tâche" title="Ajouter (Entrée)"><CornerDownLeft size={16} /></button>
+            </form>
+            {list}
             {!!done.length && (
-              <details className="mt-16">
-                <summary className="small muted" style={{ cursor: 'pointer' }}>Terminées ({done.length})</summary>
-                <div className="list mt-8">{done.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
+              <details className="done-list">
+                <summary>{done.length} {done.length > 1 ? 'terminées' : 'terminée'}</summary>
+                <div className="list tasks">{done.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
               </details>
             )}
           </Card>
 
           <Card title="Suggestions" icon={<Lightbulb size={16} />}>
-            <div className="col gap-12">
-              {suggestions.map((s, i) => (
-                <div key={i} className="row top gap-12">
-                  <s.icon size={16} className="faint" style={{ flex: 'none', marginTop: 2 }} />
-                  <span className="small grow">{s.text}</span>
-                  {s.action && <button className="btn sm" onClick={s.action.run}>{s.action.label}</button>}
+            <div className="suggestions">
+              {suggestions.map((x) => (
+                <div key={x.text} className="suggestion">
+                  <x.icon size={16} className="faint" aria-hidden />
+                  <span className="grow">{x.text}</span>
+                  {x.action && <button className="btn sm" onClick={x.action.run}>{x.action.label}</button>}
                 </div>
               ))}
               {!suggestions.length && <span className="small muted">Rien à suggérer : ajoutez des tâches pour obtenir des propositions.</span>}
@@ -153,24 +166,25 @@ export default function Today() {
           </Card>
 
           {!!inbox?.length && (
-            <Card title={`À planifier (${inbox.length})`} icon={<Inbox size={16} />}>
-              <div className="list">
+            <Card title="À planifier" icon={<Inbox size={16} />} actions={<span className="small faint tabular">{inbox.length}</span>}>
+              <div className="list tasks">
                 {inbox.slice(0, 8).map((t) => (
                   <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)}
-                    extra={<button className="btn ghost sm" onClick={() => updateTask(t.id, { date })} title="Planifier ce jour"><CalendarArrowUp size={14} /></button>} />
+                    extra={<button className="btn ghost sm icon" onClick={async () => { await updateTask(t.id, { date }); toast(isToday ? 'Planifiée aujourd\'hui' : 'Planifiée ce jour'); }} title="Planifier ce jour" aria-label={`Planifier ce jour : ${t.title}`}><CalendarArrowUp size={15} /></button>} />
                 ))}
+                {inbox.length > 8 && <p className="small muted more-line">Et {count(inbox.length - 8, 'autre tâche')} sans date</p>}
               </div>
             </Card>
           )}
         </div>
 
-        <Card title="Planning" icon={<Clock size={16} />} actions={<button className="btn sm" onClick={() => setAdding(true)}><Plus size={14} />Créneau</button>}>
-          <Timeline items={all} dayStart={prefs.dayStart} dayEnd={prefs.dayEnd} showNow={isToday} onEdit={setEdit} />
+        <Card title="Planning" icon={<Clock size={16} />} className="planning">
+          <Timeline items={all} dayStart={prefs.dayStart} dayEnd={prefs.dayEnd} showNow={isToday} onEdit={setEdit} onAdd={(start) => setAdding({ date, start })} />
         </Card>
       </div>
 
       {edit && <TaskEditor task={edit} onClose={() => setEdit(null)} />}
-      {adding && <TaskEditor defaults={{ date }} onClose={() => setAdding(false)} />}
+      {adding && <TaskEditor defaults={adding} onClose={() => setAdding(null)} />}
       {plan && (
         <Modal title="Proposition d'organisation" onClose={() => setPlan(null)}
           footer={<>
@@ -197,20 +211,26 @@ export default function Today() {
   );
 }
 
-function SortableTask({ task, onEdit, onTomorrow }: { task: Task; onEdit: () => void; onTomorrow: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+function SortableTask({ task, leaving, onEdit, onTomorrow }: { task: Task; leaving: boolean; onEdit: () => void; onTomorrow: () => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled: leaving });
   return (
-    <div ref={setNodeRef} className={`sortable-item ${isDragging ? 'dragging' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition }}>
-      <TaskRow task={task} onEdit={onEdit}
-        handle={<button className="drag-handle" {...attributes} {...listeners} aria-label={`Déplacer ${task.title}`}><GripVertical size={15} /></button>}
-        extra={<button className="btn ghost sm icon" onClick={onTomorrow} title="Reporter à demain" aria-label="Reporter à demain"><ArrowRight size={14} /></button>} />
+    <div ref={setNodeRef} className={`sortable-item ${isDragging ? 'dragging' : ''}`} style={{ transform: CSS.Translate.toString(transform), transition }}>
+      <TaskRow task={task} onEdit={onEdit} leaving={leaving}
+        handle={<button ref={setActivatorNodeRef} className="drag-handle" {...attributes} {...listeners} aria-label={`Déplacer : ${task.title}`}><GripVertical size={16} /></button>}
+        extra={<button className="btn ghost sm icon" onClick={onTomorrow} title="Reporter au lendemain" aria-label={`Reporter au lendemain : ${task.title}`}><ArrowRight size={15} /></button>} />
     </div>
   );
 }
 
-const HOUR = 52;
+// À rang égal, l'heure puis la date de création : la liste garde le même ordre à chaque ouverture.
+const byOrder = (a: Task, b: Task) => a.order - b.order || (a.start ?? '99').localeCompare(b.start ?? '99') || a.createdAt - b.createdAt;
 
-function Timeline({ items, dayStart, dayEnd, showNow, onEdit }: { items: Task[]; dayStart: string; dayEnd: string; showNow: boolean; onEdit: (t: Task) => void }) {
+const MIN_BLOCK = 30; // minutes : hauteur minimale d'un bloc, pour que son titre reste lisible
+
+function Timeline({ items, dayStart, dayEnd, showNow, onEdit, onAdd }: {
+  items: Task[]; dayStart: string; dayEnd: string; showNow: boolean; onEdit: (t: Task) => void; onAdd: (start: string) => void;
+}) {
+  const HOUR = useIsMobile() ? 48 : 52;
   const timed = items.filter((t) => t.start);
   const first = Math.min(Math.floor(toMinutes(dayStart) / 60), ...timed.map((t) => Math.floor(toMinutes(t.start!) / 60)));
   const last = Math.max(Math.ceil(toMinutes(dayEnd) / 60), ...timed.map((t) => Math.ceil((toMinutes(t.start!) + t.duration) / 60)));
@@ -225,33 +245,38 @@ function Timeline({ items, dayStart, dayEnd, showNow, onEdit }: { items: Task[];
     const s = toMinutes(t.start!);
     let c = ends.findIndex((e) => e <= s);
     if (c === -1) { c = ends.length; ends.push(0); }
-    ends[c] = s + Math.max(20, t.duration);
+    ends[c] = s + Math.max(MIN_BLOCK, t.duration);
     cols[t.id] = { i: c, n: 1 };
   }
   for (const t of sorted) {
     const s = toMinutes(t.start!);
-    const e = s + Math.max(20, t.duration);
-    const n = sorted.filter((o) => { const os = toMinutes(o.start!); return os < e && os + Math.max(20, o.duration) > s; }).length;
+    const e = s + Math.max(MIN_BLOCK, t.duration);
+    const n = sorted.filter((o) => { const os = toMinutes(o.start!); return os < e && os + Math.max(MIN_BLOCK, o.duration) > s; }).length;
     cols[t.id].n = Math.max(1, n);
   }
   return (
     <div>
-      {!timed.length && <p className="small muted" style={{ marginBottom: 12 }}>Donnez une heure à vos tâches ou utilisez « Organiser » pour remplir le planning.</p>}
+      <p className="small muted timeline-hint">{timed.length ? 'Choisissez une heure libre pour y placer une tâche.' : 'Rien n\'a encore d\'horaire. Choisissez une heure, ou laissez « Organiser » remplir vos créneaux libres.'}</p>
       <div className="timeline" style={{ height: hours.length * HOUR }}>
-        {hours.map((h) => <div className="hour" key={h}><span>{String(h % 24).padStart(2, '0')}:00</span></div>)}
+        {hours.map((h) => (
+          <button className="hour" key={h} tabIndex={-1} style={{ height: HOUR }} onClick={() => onAdd(toHHMM((h % 24) * 60))} aria-label={`Ajouter à ${h % 24} h`}>
+            <span>{String(h % 24).padStart(2, '0')}:00</span>
+          </button>
+        ))}
         {timed.map((t) => {
           const { i, n } = cols[t.id];
           const w = 100 / n;
+          const height = (Math.max(MIN_BLOCK, t.duration) / 60) * HOUR - 3;
           return (
-            <button key={t.id} className={`block ${t.kind === 'event' ? 'event' : ''} ${t.done && t.kind === 'task' ? 'done' : ''}`}
-              style={{ top: y(toMinutes(t.start!)), height: Math.max(22, (t.duration / 60) * HOUR - 3), left: `calc(${i * w}% + 8px)`, width: `calc(${w}% - 12px)`, right: 'auto', borderLeftColor: `var(--series-${{ personal: 1, work: 2, health: 3, learning: 4, relations: 5, finance: 6 }[t.area]})`, textAlign: 'left', color: 'var(--text)' }}
+            <button key={t.id} className={`block ${t.kind === 'event' ? 'event' : ''} ${t.done && t.kind === 'task' ? 'done' : ''} ${height < 40 ? 'short' : ''}`}
+              style={{ top: y(toMinutes(t.start!)) + 1, height, left: `calc(${i * w}% + 8px)`, width: `calc(${w}% - 12px)`, '--area': areaColor(t.area) } as CSSProperties}
               onClick={() => onEdit(t)}>
-              <div className="ellipsis" style={{ fontWeight: 550 }}>{t.title}</div>
-              {t.duration >= 55 && <div className="tiny faint">{t.start} · {durationLabel(t.duration)}</div>}
+              <span className="ellipsis name">{t.title}</span>
+              <span className="tiny muted tabular">{t.start}{n === 1 && ` · ${durationLabel(t.duration)}`}</span>
             </button>
           );
         })}
-        {showNow && now >= first * 60 && now <= last * 60 && <div className="now" style={{ top: y(now) }} aria-label="Maintenant" />}
+        {showNow && now >= first * 60 && now <= last * 60 && <div className="now" style={{ top: y(now) }}><span className="sr-only">Maintenant</span></div>}
       </div>
     </div>
   );

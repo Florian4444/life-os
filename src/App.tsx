@@ -1,4 +1,4 @@
-import { Database, Sparkles } from 'lucide-react';
+import { Compass, FlaskConical } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router-dom';
 import { loadDemo } from './db/demo';
@@ -45,7 +45,7 @@ function Shell() {
   // Thème appliqué à la racine (le sombre est la valeur par défaut avant lecture des préférences).
   useEffect(() => {
     document.documentElement.dataset.theme = prefs?.theme ?? 'dark';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs?.theme === 'light' ? '#f3f4fa' : '#070a13');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs?.theme === 'light' ? '#f4f5f9' : '#090c15');
   }, [prefs?.theme]);
 
   // Raccourcis clavier globaux.
@@ -101,10 +101,10 @@ function Shell() {
         <main className="main">
           {prefs.demo && (
             <div className="content">
-              <div className="demo-banner mt-16" role="note">
-                <Database size={16} />
-                <span className="grow">Vous explorez des <strong>données d'exemple</strong><span className="long">. Elles n'ont rien à voir avec vous et s'effacent en un clic</span>.</span>
-                <Link className="btn sm" to="/settings#data">Effacer et commencer</Link>
+              <div className="strip demo" role="note">
+                <FlaskConical size={15} className="faint" aria-hidden />
+                <span className="grow">Données d'exemple<span className="long"> : elles n'ont rien à voir avec vous et s'effacent en un clic</span></span>
+                <Link className="link" to="/settings#data">Commencer pour de vrai</Link>
               </div>
             </div>
           )}
@@ -122,7 +122,7 @@ function Shell() {
             <Route path="/coach" element={<Coach />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/history" element={<HistoryPage />} />
-            <Route path="*" element={<div className="content empty mt-24"><Sparkles /><strong>Page introuvable</strong><Link className="btn" to="/">Retour au tableau de bord</Link></div>} />
+            <Route path="*" element={<div className="content empty mt-24"><Compass /><strong>Page introuvable</strong><Link className="btn" to="/">Retour au tableau de bord</Link></div>} />
           </Routes>
           </Suspense>
         </main>

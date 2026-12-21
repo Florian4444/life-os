@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
 import type { Snapshot } from './stats';
-import { todayKey } from './dates';
+import type { Task } from '../db/schema';
+import { nowMinutes, todayKey } from './dates';
 
 /** Instantané réactif de toutes les données utiles aux statistiques et au coach. */
 export function useSnapshot(): Snapshot | undefined {
@@ -34,4 +35,58 @@ export function useMediaQuery(q: string): boolean {
     return () => mq.removeEventListener('change', on);
   }, [q]);
   return m;
+}
+
+export const useIsMobile = () => useMediaQuery('(max-width: 760px)');
+
+/** Minutes depuis minuit, rafraîchies régulièrement. */
+export function useNow(): number {
+  const [m, setM] = useState(nowMinutes);
+  useEffect(() => {
+    const id = setInterval(() => setM(nowMinutes()), 20000);
+    return () => clearInterval(id);
+  }, []);
+  return m;
+}
+
+const LINGER = 900;
+
+/**
+ * Tâches qui viennent d'être cochées : elles restent un instant dans leur liste, le temps du retour visuel.
+ * L'écriture en base, elle, est immédiate.
+ */
+export function useJustDone(tasks: Task[] | undefined): Set<string> {
+  const before = useRef(new Map<string, boolean>());
+  const just = useRef(new Set<string>());
+  const [, refresh] = useState(0);
+  if (tasks) {
+    for (const t of tasks) {
+      if (t.done && before.current.get(t.id) === false) just.current.add(t.id);
+      if (!t.done) just.current.delete(t.id);
+    }
+    before.current = new Map(tasks.map((t) => [t.id, t.done]));
+  }
+  const key = [...just.current].join();
+  useEffect(() => {
+    if (!key) return;
+    const id = setTimeout(() => { just.current = new Set(); refresh((x) => x + 1); }, LINGER);
+    return () => clearTimeout(id);
+  }, [key]);
+  return just.current;
+}
+
+/** Largeur réelle d'un élément : les graphiques se dessinent à l'échelle 1, textes lisibles compris. */
+export function useWidth<T extends HTMLElement>(initial: number) {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(initial);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => { const x = Math.round(el.clientWidth); if (x > 0) setW(x); };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
 }

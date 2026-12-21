@@ -1,10 +1,12 @@
 import { Check, Minus, Plus, X } from 'lucide-react';
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { AreaId, Priority } from '../db/schema';
 import { AREAS, areaColor, areaLabel, PRIORITIES } from '../lib/areas';
+import { Select, cycleFocus } from './controls';
+import { EnergyIcon, FaceIcon, MOOD_LABELS, PriorityTag } from './icons';
 
 /* ---------- Carte ---------- */
 
@@ -15,7 +17,7 @@ export function Card({ title, icon, actions, children, className = '', id }: {
     <section className={`card ${className}`} id={id}>
       {(title || actions) && (
         <header className="card-head">
-          {icon && <span className="icon">{icon}</span>}
+          {icon && <span className="icon" aria-hidden>{icon}</span>}
           {title && <h2>{title}</h2>}
           {actions && <div className="actions">{actions}</div>}
         </header>
@@ -38,10 +40,20 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
 
 /* ---------- Contrôles ---------- */
 
-export function Check2({ on, onClick, label, round }: { on: boolean; onClick: () => void; label: string; round?: boolean }) {
+/** Case dessinée seule (décorative), pour les tuiles qui sont elles-mêmes des boutons. */
+export function CheckBox({ on, round }: { on: boolean; round?: boolean }) {
   return (
-    <button type="button" className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} onClick={onClick} aria-pressed={on} aria-label={label} title={label}>
-      <Check size={13} strokeWidth={3} />
+    <span className={`box ${on ? 'on' : ''} ${round ? 'round' : ''}`} aria-hidden>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.4l3 3 6-6.6" /></svg>
+    </span>
+  );
+}
+
+export function Check2({ on, onClick, label, round }: { on: boolean; onClick: () => void; label: string; round?: boolean }) {
+  const [pop, setPop] = useState(false); // animation seulement après un geste, pas à l'affichage de la page
+  return (
+    <button type="button" className={`check ${pop ? 'pop' : ''}`} onClick={() => { setPop(!on); onClick(); }} aria-pressed={on} aria-label={label} title={label}>
+      <CheckBox on={on} round={round} />
     </button>
   );
 }
@@ -72,56 +84,40 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   );
 }
 
-export function Progress({ value, thin, color }: { value: number; thin?: boolean; color?: string }) {
+export function Progress({ value, thin, color, label }: { value: number; thin?: boolean; color?: string; label?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className={`progress ${thin ? 'thin' : ''}`} role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`progress ${thin ? 'thin' : ''}`} role="progressbar" aria-label={label ?? 'Avancement'} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
       <div style={{ width: `${v}%`, ...(color ? { background: color } : {}) }} />
     </div>
   );
 }
 
-export function Ring({ value, size = 120, stroke = 10, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, value));
-  const gid = useRef(`rg-${Math.random().toString(36).slice(2)}`).current;
-  return (
-    <div className="ring-wrap" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#8b6cf6" />
-            <stop offset="100%" stopColor="#338ced" />
-          </linearGradient>
-        </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - v)} transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset 0.6s ease' }}
-        />
-      </svg>
-      <div className="ring-label">{children}</div>
-    </div>
-  );
-}
-
-export const MOODS = ['😫', '😕', '😐', '🙂', '😄'];
-export const ENERGY = ['🪫', '😴', '🙂', '⚡', '🔥'];
-
-export function Rating({ value, onChange, icons = MOODS, labels, small }: {
-  value: number | null | undefined; onChange: (v: number | null) => void; icons?: string[]; labels?: string[]; small?: boolean;
+/** Échelle de 1 à 5. Flèches pour choisir au clavier ; un second appui sur la valeur choisie l'efface. */
+export function Rating({ value, onChange, kind = 'mood', labels = MOOD_LABELS, label }: {
+  value: number | null | undefined; onChange: (v: number | null) => void; kind?: 'mood' | 'energy'; labels?: string[]; label: string;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const Icon = kind === 'energy' ? EnergyIcon : FaceIcon;
+  const move = (to: number) => {
+    const n = Math.max(1, Math.min(5, to));
+    onChange(n);
+    ref.current?.querySelectorAll('button')[n - 1]?.focus();
+  };
   return (
-    <div className={`rating ${small ? 'sm' : ''}`} role="radiogroup">
-      {icons.map((ic, i) => (
-        <button key={i} type="button" role="radio" aria-checked={value === i + 1} className={value === i + 1 ? 'on' : ''}
-          title={labels?.[i] ?? `${i + 1}/5`} aria-label={labels?.[i] ?? `${i + 1} sur 5`}
-          onClick={() => onChange(value === i + 1 ? null : i + 1)}>
-          {ic}
-        </button>
-      ))}
+    <div className="rating-wrap">
+      <div className="rating" role="radiogroup" aria-label={label} ref={ref} onKeyDown={(e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); move((value ?? 0) + 1); }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); move((value ?? 2) - 1); }
+      }}>
+        {labels.map((l, i) => (
+          <button key={l} type="button" role="radio" aria-checked={value === i + 1} tabIndex={value === i + 1 || (!value && i === 0) ? 0 : -1}
+            className={value === i + 1 ? 'on' : ''} title={l} aria-label={`${l} (${i + 1} sur 5)`} onClick={() => onChange(value === i + 1 ? null : i + 1)}>
+            <Icon level={i + 1} />
+          </button>
+        ))}
+      </div>
+      <span className={`small rating-value ${value ? '' : 'faint'}`}>{value ? labels[value - 1] : 'Non renseigné'}</span>
     </div>
   );
 }
@@ -145,23 +141,18 @@ export function AreaChip({ area }: { area: AreaId }) {
 }
 
 export function AreaSelect({ value, onChange }: { value: AreaId; onChange: (a: AreaId) => void }) {
-  return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value as AreaId)}>
-      {AREAS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-    </select>
-  );
+  return <Select value={value} onChange={onChange} options={AREAS.map((a) => ({ id: a.id, label: a.label, icon: <span className="dot" style={{ background: areaColor(a.id) }} /> }))} />;
 }
 
 export function PrioritySelect({ value, onChange }: { value: Priority; onChange: (p: Priority) => void }) {
-  return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value as Priority)}>
-      {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-    </select>
-  );
+  return <Seg value={value} onChange={onChange} label="Priorité" options={[...PRIORITIES].reverse().map((p) => ({ id: p.id, label: <PriorityTag priority={p.id} /> }))} />;
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="field"><span>{label}</span>{children}</label>;
+/** `group` : pour un champ composé de plusieurs boutons, où cliquer l'intitulé ne doit rien déclencher. */
+export function Field({ label, children, group }: { label: string; children: ReactNode; group?: boolean }) {
+  return group
+    ? <div className="field" role="group" aria-label={label}><span>{label}</span>{children}</div>
+    : <label className="field"><span>{label}</span>{children}</label>;
 }
 
 /* ---------- Modale ---------- */
@@ -170,19 +161,28 @@ export function Modal({ title, onClose, children, footer, wide }: {
   title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not(.modal-close)');
-    first?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const el = ref.current;
+    (el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('.modal-body input, .modal-body textarea, button:not(.modal-close)'))?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // Fenêtres superposées (confirmation au-dessus d'un éditeur) : seule celle du dessus réagit.
+      const all = document.querySelectorAll('.overlay');
+      if (!el || !all[all.length - 1]?.contains(el)) return;
+      if (e.key === 'Escape') close.current();
+      if (e.key === 'Tab') cycleFocus(e, el);
+    };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" ref={ref}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}>
         <div className="modal-head">
-          <h2>{title}</h2>
+          <h2 id={id}>{title}</h2>
           <button className="btn ghost sm icon modal-close" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Fermer"><X size={16} /></button>
         </div>
         <div className="modal-body">{children}</div>
@@ -210,21 +210,28 @@ export function useConfirm() {
 
 /* ---------- Notifications éphémères ---------- */
 
-const ToastCtx = createContext<(msg: string) => void>(() => {});
+interface ToastAction { label: string; run: () => void }
+const ToastCtx = createContext<(msg: string, action?: ToastAction) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<{ id: number; msg: string }[]>([]);
-  const push = useCallback((msg: string) => {
+  const [items, setItems] = useState<{ id: number; msg: string; action?: ToastAction }[]>([]);
+  const drop = useCallback((id: number) => setItems((x) => x.filter((t) => t.id !== id)), []);
+  const push = useCallback((msg: string, action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setItems((x) => [...x, { id, msg }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 2800);
-  }, []);
+    setItems((x) => [...x.slice(-2), { id, msg, action }]);
+    setTimeout(() => drop(id), action ? 5000 : 2800);
+  }, [drop]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {items.map((t) => <div key={t.id} className="toast"><Check size={16} />{t.msg}</div>)}
+        {items.map((t) => (
+          <div key={t.id} className="toast">
+            <Check size={16} /><span className="grow">{t.msg}</span>
+            {t.action && <button className="btn ghost sm" onClick={() => { t.action!.run(); drop(t.id); }}>{t.action.label}</button>}
+          </div>
+        ))}
       </div>
     </ToastCtx.Provider>
   );

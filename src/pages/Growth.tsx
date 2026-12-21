@@ -13,6 +13,8 @@ import {
 } from '../components/ui';
 import { fmtDateTime, fmtShort, todayKey } from '../lib/dates';
 import { goalProgress } from '../lib/goals';
+import { count } from '../lib/text';
+import { NumberField, Select, Slider } from '../components/controls';
 
 type Tab = 'books' | 'learning' | 'skills' | 'reflections' | 'goals';
 
@@ -20,7 +22,7 @@ export default function Growth() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'books';
   return (
-    <Page title="Développement personnel" sub="Lectures, apprentissages, compétences et réflexions">
+    <Page title="Développement personnel" sub="Lectures, apprentissages, compétences et réflexions" add={null}>
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} options={[
         { id: 'books', label: 'Livres' }, { id: 'learning', label: 'Formations' }, { id: 'skills', label: 'Compétences' },
         { id: 'reflections', label: 'Réflexions et bilans' }, { id: 'goals', label: 'Objectifs de progression' },
@@ -98,15 +100,13 @@ function BookEditor({ book, onClose }: { book?: Book; onClose: () => void }) {
       <div className="grid grid-2">
         <Field label="Auteur"><input className="input" value={f.author ?? ''} onChange={(e) => set({ author: e.target.value })} /></Field>
         <Field label="Statut">
-          <select className="select" value={f.status} onChange={(e) => set({ status: e.target.value as Book['status'] })}>
-            <option value="toread">À lire</option><option value="reading">En cours</option><option value="done">Lu</option>
-          </select>
+          <Select value={f.status ?? 'toread'} onChange={(status) => set({ status })} options={[{ id: 'toread', label: 'À lire' }, { id: 'reading', label: 'En cours' }, { id: 'done', label: 'Lu' }]} />
         </Field>
-        <Field label="Pages"><input className="input" type="number" min={0} value={f.pages ?? ''} onChange={(e) => set({ pages: e.target.value ? +e.target.value : null })} /></Field>
-        <Field label="Page actuelle"><input className="input" type="number" min={0} value={f.currentPage ?? ''} onChange={(e) => set({ currentPage: e.target.value ? +e.target.value : null })} /></Field>
+        <Field label="Pages" group><NumberField nullable label="Nombre de pages" step={10} value={f.pages ?? null} onChange={(pages) => set({ pages })} /></Field>
+        <Field label="Page actuelle" group><NumberField nullable label="Page actuelle" step={10} value={f.currentPage ?? null} onChange={(currentPage) => set({ currentPage })} /></Field>
       </div>
       {f.status === 'done' && (
-        <Field label="Note">
+        <Field label="Note" group>
           <div className="row gap-4">{[1, 2, 3, 4, 5].map((n) => (
             <button key={n} className="btn sm icon" onClick={() => set({ rating: f.rating === n ? null : n })} aria-label={`${n} étoiles`} style={{ color: (f.rating ?? 0) >= n ? 'var(--series-6)' : 'var(--text-3)' }}><Star size={16} fill={(f.rating ?? 0) >= n ? 'currentColor' : 'none'} /></button>
           ))}</div>
@@ -127,7 +127,7 @@ function Learnings() {
   return (
     <>
       <div className="row between" style={{ marginBottom: 16 }}>
-        <span className="muted">{items?.filter((l) => l.status === 'done').length ?? 0} terminée(s)</span>
+        <span className="muted">{count(items?.filter((l) => l.status === 'done').length ?? 0, 'formation terminée')}</span>
         <button className="btn primary" onClick={() => setEdit('new')}><Plus size={16} />Ajouter</button>
       </div>
       <div className="card">
@@ -173,12 +173,10 @@ function LearningEditor({ item, onClose }: { item?: Learning; onClose: () => voi
       <div className="grid grid-2">
         <Field label="Organisme ou support"><input className="input" value={f.provider ?? ''} onChange={(e) => set({ provider: e.target.value })} /></Field>
         <Field label="Statut">
-          <select className="select" value={f.status} onChange={(e) => set({ status: e.target.value as Learning['status'] })}>
-            <option value="planned">Prévue</option><option value="inprogress">En cours</option><option value="done">Terminée</option>
-          </select>
+          <Select value={f.status ?? 'planned'} onChange={(status) => set({ status })} options={[{ id: 'planned', label: 'Prévue' }, { id: 'inprogress', label: 'En cours' }, { id: 'done', label: 'Terminée' }]} />
         </Field>
       </div>
-      <Field label={`Avancement : ${f.progress ?? 0} %`}><input type="range" min={0} max={100} step={5} value={f.progress ?? 0} onChange={(e) => set({ progress: +e.target.value })} /></Field>
+      <Field label={`Avancement : ${f.progress ?? 0} %`}><Slider value={f.progress ?? 0} label="Avancement" format={(v) => `${v} %`} onChange={(progress) => set({ progress })} /></Field>
       <Field label="Notes et apprentissages"><textarea className="textarea" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></Field>
       {node}
     </Modal>
@@ -206,7 +204,7 @@ function Skills() {
                 <TrendingUp size={18} className="faint" />
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="ellipsis" style={{ fontWeight: 550 }}>{s.name}</div>
-                  <div className="row gap-8 tiny faint"><AreaChip area={s.area} />{LEVELS[s.level - 1]}{s.history.length > 1 ? ` · ${s.history.length - 1} progression(s) depuis le ${fmtShort(s.history[0].date)}` : ''}</div>
+                  <div className="row gap-8 tiny faint"><AreaChip area={s.area} />{LEVELS[s.level - 1]}{s.history.length > 1 ? ` · ${count(s.history.length - 1, 'progression')} depuis le ${fmtShort(s.history[0].date)}` : ''}</div>
                 </div>
                 <span className="level-dots" aria-label={`Niveau ${s.level} sur 5, objectif ${s.target}`}>
                   {[1, 2, 3, 4, 5].map((n) => <i key={n} className={`${n <= s.level ? 'on' : ''} ${n > s.level && n <= s.target ? 'target' : ''}`} />)}
@@ -241,8 +239,8 @@ function SkillEditor({ skill, onClose }: { skill?: Skill; onClose: () => void })
     </>}>
       <input className="input title" placeholder="Ex. Prise de parole" value={f.name ?? ''} onChange={(e) => set({ name: e.target.value })} />
       <Field label="Domaine"><AreaSelect value={f.area ?? 'learning'} onChange={(area) => set({ area })} /></Field>
-      <Field label={`Niveau actuel : ${LEVELS[(f.level ?? 1) - 1]}`}>{lv('level')}</Field>
-      <Field label={`Niveau visé : ${LEVELS[(f.target ?? 3) - 1]}`}>{lv('target')}</Field>
+      <Field group label={`Niveau actuel : ${LEVELS[(f.level ?? 1) - 1]}`}>{lv('level')}</Field>
+      <Field group label={`Niveau visé : ${LEVELS[(f.target ?? 3) - 1]}`}>{lv('target')}</Field>
       {skill && skill.history.length > 0 && (
         <div className="col gap-4"><span className="small muted">Historique</span>
           {skill.history.map((h, i) => <span key={i} className="tiny faint">{fmtShort(h.date)} : niveau {h.level}</span>)}
@@ -308,9 +306,7 @@ export function NoteEditor({ note, kind, onClose }: { note?: Note; kind: Note['k
       <textarea className="textarea" style={{ minHeight: 220 }} placeholder="Écrivez librement…" value={f.body ?? ''} onChange={(e) => setF({ ...f, body: e.target.value })} />
       <div className="grid grid-2">
         <Field label="Type">
-          <select className="select" value={f.kind ?? kind} onChange={(e) => setF({ ...f, kind: e.target.value as Note['kind'] })}>
-            <option value="note">Note</option><option value="idea">Idée</option><option value="reflection">Réflexion</option>
-          </select>
+          <Select value={f.kind ?? kind} onChange={(k) => setF({ ...f, kind: k })} options={[{ id: 'note', label: 'Note' }, { id: 'idea', label: 'Idée' }, { id: 'reflection', label: 'Réflexion' }]} />
         </Field>
         <Field label="Étiquettes (séparées par des virgules)"><input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /></Field>
       </div>

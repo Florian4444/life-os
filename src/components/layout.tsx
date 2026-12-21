@@ -1,14 +1,18 @@
 import {
   BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
-  NotebookPen, Plus, Search, Settings, Sparkles, Sun, Target, Zap,
+  NotebookPen, Plus, Search, Settings, Sun, Target, Zap,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { Task } from '../db/schema';
 import { searchAll, type SearchResult } from '../lib/search';
+import { useIsMobile } from '../lib/hooks';
 import { setPrefs, usePrefs } from '../lib/settings';
+import { norm } from '../lib/text';
+import { useBackupReminder } from './backup';
 import { GoalEditor, HabitEditor, TaskEditor } from './editors';
+import { LogoMark } from './icons';
 import { Modal } from './ui';
 
 export const NAV = [
@@ -47,9 +51,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
 export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; onLock: () => void; canLock: boolean }) {
   const prefs = usePrefs();
+  const backup = useBackupReminder();
   return (
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Sparkles size={16} /></span><span>Life OS</span></div>
+      <div className="brand"><LogoMark /><span>Life OS</span></div>
       <nav className="col gap-4" aria-label="Navigation principale">
         {NAV.slice(0, 2).map((n) => <Item key={n.to} {...n} />)}
         <div className="nav-section">Piloter</div>
@@ -58,25 +63,25 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
         {NAV.slice(6).map((n) => <Item key={n.to} {...n} />)}
       </nav>
       <div className="sidebar-foot">
-        <button className="nav-link" onClick={onSearch} style={{ background: 'none', border: 0 }}><Search size={18} /><span className="label">Rechercher</span><span className="kbd">⌘K</span></button>
+        <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><span className="label">Rechercher</span><span className="kbd">⌘K</span></button>
         <Item to="/history" label="Historique" icon={History} />
-        <Item to="/settings" label="Réglages" icon={Settings} />
-        <div className="row" style={{ padding: '4px 0' }}>
-          <button className="nav-link grow" style={{ background: 'none', border: 0 }} onClick={() => prefs && setPrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
+        <Item to="/settings" label="Réglages" icon={Settings} alert={backup.due ? 'Sauvegarde à faire' : undefined} />
+        <div className="row theme-row">
+          <button className="nav-link grow" onClick={() => prefs && setPrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
             aria-label="Changer de thème">
             {prefs?.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}<span className="label">{prefs?.theme === 'light' ? 'Thème sombre' : 'Thème clair'}</span>
           </button>
-          {canLock && <button className="nav-link" style={{ background: 'none', border: 0 }} onClick={onLock} aria-label="Verrouiller" title="Verrouiller"><Lock size={18} /></button>}
+          {canLock && <button className="nav-link" onClick={onLock} aria-label="Verrouiller" title="Verrouiller"><Lock size={18} /></button>}
         </div>
       </div>
     </aside>
   );
 }
 
-function Item({ to, label, icon: Icon }: { to: string; label: string; icon: typeof Search }) {
+function Item({ to, label, icon: Icon, alert }: { to: string; label: string; icon: typeof Search; alert?: string }) {
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} title={label}>
-      <Icon size={18} /><span className="label">{label}</span>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} title={alert ? `${label} : ${alert.toLowerCase()}` : label}>
+      <Icon size={18} /><span className="label">{label}</span>{alert && <i className="alert-dot" role="img" aria-label={alert} />}
     </NavLink>
   );
 }
@@ -84,6 +89,7 @@ function Item({ to, label, icon: Icon }: { to: string; label: string; icon: type
 export function MobileNav() {
   const [more, setMore] = useState(false);
   const loc = useLocation();
+  const backup = useBackupReminder();
   const main = [NAV[0], NAV[1], NAV[4], NAV[7]];
   useEffect(() => setMore(false), [loc.pathname]);
   return (
@@ -94,13 +100,13 @@ export function MobileNav() {
             <n.icon size={20} />{n.label === 'Tableau de bord' ? 'Accueil' : n.label}
           </NavLink>
         ))}
-        <button onClick={() => setMore(true)}><MoreHorizontal size={20} />Plus</button>
+        <button onClick={() => setMore(true)} aria-haspopup="dialog"><MoreHorizontal size={20} />Plus{backup.due && <i className="alert-dot" role="img" aria-label="Sauvegarde à faire" />}</button>
       </nav>
       {more && (
         <Modal title="Menu" onClose={() => setMore(false)}>
-          <div className="grid grid-2">
+          <div className="menu-grid">
             {[...NAV.filter((n) => !main.includes(n)), { to: '/history', label: 'Historique', icon: History }, { to: '/settings', label: 'Réglages', icon: Settings }].map((n) => (
-              <NavLink key={n.to} to={n.to} className="btn" style={{ justifyContent: 'flex-start' }}><n.icon size={17} />{n.label}</NavLink>
+              <NavLink key={n.to} to={n.to} className="btn"><n.icon size={18} /><span className="ellipsis">{n.label}</span>{n.to === '/settings' && backup.due && <i className="alert-dot" role="img" aria-label="Sauvegarde à faire" />}</NavLink>
             ))}
           </div>
         </Modal>
@@ -135,7 +141,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     ...NAV.map((n) => ({ label: `Aller à : ${n.label}`, icon: n.icon, run: () => nav(n.to) })),
   ], [nav, open]);
 
-  const filteredActions = q.trim() ? actions.filter((a) => a.label.toLowerCase().includes(q.toLowerCase())) : actions;
+  const filteredActions = q.trim() ? actions.filter((a) => norm(a.label).includes(norm(q))) : actions;
   const items: { key: string; label: string; sub?: string; type: string; icon?: typeof Plus; run: () => void }[] = [
     ...filteredActions.map((a) => ({ key: a.label, label: a.label, type: 'Action', icon: a.icon, run: a.run })),
     ...results.map((r) => ({ key: r.type + r.id, label: r.title, sub: r.subtitle, type: r.type, run: () => nav(r.to) })),
@@ -182,30 +188,50 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
 export const SearchCtx = createContext<() => void>(() => {});
 
-/** En-tête de page + contenu. */
-export function Page({ title, sub, actions, children }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode }) {
-  const onSearch = useContext(SearchCtx);
+interface AddAction { label: string; run: () => void }
+
+/**
+ * En-tête de page + contenu.
+ * `add` : l'unique bouton « + » de la page (une nouvelle tâche par défaut, `null` si la page a son propre ajout).
+ * `toolbar` : réglages de la page (période, date…), dans l'en-tête sur ordinateur, sous l'en-tête sur mobile.
+ */
+export function Page({ title, sub, actions, toolbar, add, children }: {
+  title: string; sub?: string; actions?: ReactNode; toolbar?: ReactNode; add?: AddAction | null; children: ReactNode;
+}) {
+  const mobile = useIsMobile();
   useEffect(() => { document.title = `${title} · Life OS`; }, [title]);
   return (
     <div className="content">
-      <TopBar title={title} sub={sub} onSearch={onSearch} actions={actions} />
-      {children}
+      <TopBar title={title} sub={sub} actions={<>{!mobile && toolbar}{actions}</>} add={add} />
+      <div className="page">
+        {mobile && toolbar && <div className="toolbar">{toolbar}</div>}
+        {children}
+      </div>
     </div>
   );
 }
 
-export function TopBar({ title, sub, onSearch, actions }: { title: string; sub?: string; onSearch: () => void; actions?: ReactNode }) {
+function TopBar({ title, sub, actions, add }: { title: string; sub?: string; actions?: ReactNode; add?: AddAction | null }) {
   const { open } = useEditors();
+  const onSearch = useContext(SearchCtx);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const read = () => setStuck(window.scrollY > 12);
+    read();
+    window.addEventListener('scroll', read, { passive: true });
+    return () => window.removeEventListener('scroll', read);
+  }, []);
+  const a = add === undefined ? { label: 'Nouvelle tâche', run: () => open({ kind: 'task' }) } : add;
   return (
-    <header className="topbar">
-      <div className="grow" style={{ minWidth: 0 }}>
+    <header className={`topbar ${stuck ? 'stuck' : ''}`}>
+      <div className="grow">
         <h1 className="ellipsis">{title}</h1>
         {sub && <div className="sub ellipsis">{sub}</div>}
       </div>
       <div className="row actions">
         {actions}
-        <button className="search-trigger" onClick={onSearch} aria-label="Rechercher"><Search size={16} /><span className="label">Rechercher…</span><span className="kbd label" style={{ marginLeft: 'auto' }}>⌘K</span></button>
-        <button className="btn primary icon" onClick={() => open({ kind: 'task' })} aria-label="Ajouter une tâche" title="Ajouter une tâche (N)"><Plus size={18} /></button>
+        <button className="btn icon" onClick={onSearch} aria-label="Rechercher (Ctrl+K)" title="Rechercher (Ctrl+K)"><Search size={18} /></button>
+        {a && <button className="btn primary add" onClick={a.run} aria-label={a.label} title={a.label}><Plus size={18} /><span className="label">{a.label}</span></button>}
       </div>
     </header>
   );

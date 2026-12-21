@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarClock, ChevronLeft, ChevronRight, NotebookPen, Plus } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react';
 import { addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { Card, Empty, Progress } from '../components/ui';
 import { cap, dayKey, fmt, fmtLong, fromKey, range } from '../lib/dates';
 import { useSnapshot, useToday } from '../lib/hooks';
 import { dayScores } from '../lib/stats';
+import { count } from '../lib/text';
 
 export default function CalendarPage() {
   const today = useToday();
@@ -35,8 +36,9 @@ export default function CalendarPage() {
 
   return (
     <Page title="Calendrier" sub={cap(fmt(dayKey(month), 'MMMM yyyy'))}
-      actions={
-        <div className="row gap-4">
+      add={{ label: 'Nouvelle tâche', run: () => open({ kind: 'task', defaults: { date: sel } }) }}
+      toolbar={
+        <div className="date-nav">
           <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <button className="btn" onClick={() => { setMonth(startOfMonth(new Date())); setSel(today); }}>Aujourd'hui</button>
           <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Mois suivant"><ChevronRight size={16} /></button>
@@ -54,10 +56,10 @@ export default function CalendarPage() {
               const out = fromKey(d).getMonth() !== month.getMonth();
               return (
                 <button key={d} className={`day ${out ? 'out' : ''} ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}`} onClick={() => setSel(d)}
-                  aria-label={`${fmtLong(d)} : ${ev.length} événement(s), ${tk.length} tâche(s)`} aria-pressed={d === sel}>
+                  aria-label={`${fmtLong(d)} : ${count(ev.length, 'événement')}, ${count(tk.length, 'tâche')}`} aria-pressed={d === sel}>
                   <div className="row between"><span className="num">{fmt(d, 'd')}</span>{journalDates?.has(d) && <NotebookPen size={11} className="faint" />}</div>
                   {ev.slice(0, 2).map((e) => <span key={e.id} className="pill event">{e.start ? `${e.start} ` : ''}{e.title}</span>)}
-                  {tk.length > 0 && <span className="pill">{tk.filter((t) => t.done).length}/{tk.length} tâches</span>}
+                  {tk.length > 0 && <span className="pill">{tk.filter((t) => t.done).length}/{count(tk.length, 'tâche')}</span>}
                   {sc?.score != null && d <= today && <div className="bar"><Progress value={sc.score * 100} thin /></div>}
                 </button>
               );
@@ -66,7 +68,7 @@ export default function CalendarPage() {
         </div>
 
         <div className="col gap-16">
-          <Card title={fmtLong(sel)} actions={<button className="btn sm primary" onClick={() => open({ kind: 'task', defaults: { date: sel } })}><Plus size={14} />Ajouter</button>}>
+          <Card title={fmtLong(sel)}>
             {selScore?.score != null && (
               <div className="col gap-4" style={{ marginBottom: 12 }}>
                 <div className="row between small"><span className="muted">Progression</span><span className="tabular">{Math.round(selScore.score * 100)} %</span></div>
@@ -74,7 +76,7 @@ export default function CalendarPage() {
                 <span className="tiny faint">{selScore.tasksDone}/{selScore.tasksTotal} tâches · {selScore.habitsDone}/{selScore.habitsDue} habitudes</span>
               </div>
             )}
-            {selTasks.length ? <div className="list">{selTasks.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
+            {selTasks.length ? <div className="list tasks">{selTasks.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
               : <Empty icon={<CalendarClock size={20} />} title="Rien de prévu ce jour" />}
             <div className="row gap-4 mt-16 wrap">
               <Link to={`/today?date=${sel}`} className="btn sm">Ouvrir le planning</Link>

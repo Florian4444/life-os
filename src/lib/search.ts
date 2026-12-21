@@ -22,7 +22,7 @@ export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> 
     subtitle: t.date ? fmtLong(t.date) + (t.start ? ` · ${t.start}` : '') : 'Non planifiée', to: `/today?date=${t.date ?? ''}`,
   });
   for (const g of goals) if (matches(q, g.title, g.description, ...g.steps.map((s) => s.title))) out.push({ type: 'Objectif', id: g.id, title: g.title, subtitle: g.description, to: `/goals?open=${g.id}` });
-  for (const h of habits) if (matches(q, h.name)) out.push({ type: 'Habitude', id: h.id, title: `${h.icon} ${h.name}`, to: '/habits' });
+  for (const h of habits) if (matches(q, h.name)) out.push({ type: 'Habitude', id: h.id, title: h.name, to: '/habits' });
   for (const j of journal) {
     const text = [j.content, j.wins, j.lessons, j.gratitude, j.tomorrow].join('\n');
     if (matches(q, text)) out.push({ type: 'Journal', id: j.date, title: fmtLong(j.date), subtitle: excerpt(text, q), to: `/journal?date=${j.date}` });

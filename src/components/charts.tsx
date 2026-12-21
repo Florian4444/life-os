@@ -1,8 +1,10 @@
 import { BarChart3, Table2 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useWidth } from '../lib/hooks';
 
 // Graphiques SVG maison : marques fines, extrémités arrondies de 4 px, grille discrète,
 // infobulle au survol et au clavier, et vue tableau pour chaque graphique.
+// Le dessin suit la largeur réelle de la carte (échelle 1) : les textes gardent leur taille sur mobile.
 
 export interface Point {
   label: string; // libellé court (axe)
@@ -10,7 +12,7 @@ export interface Point {
   value: number | null;
 }
 
-const W = 640;
+const W0 = 640; // largeur supposée avant la première mesure
 
 function niceMax(v: number): number {
   if (v <= 0) return 1;
@@ -19,12 +21,15 @@ function niceMax(v: number): number {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 }
 
-function Tip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
-  return <div className="chart-tip" style={{ left: `${(x / W) * 100}%`, top: y }}>{children}</div>;
+function Tip({ x, y, w, children }: { x: number; y: number; w: number; children: ReactNode }) {
+  // Près d'un bord, l'infobulle s'aligne sur lui au lieu de sortir de la carte.
+  const shift = x < 80 ? '-14px' : x > w - 80 ? 'calc(-100% + 14px)' : '-50%';
+  return <div className="chart-tip" style={{ left: x, top: y, transform: `translate(${shift}, calc(-100% - 10px))` }}>{children}</div>;
 }
 
-function ticksEvery(n: number, max = 8) {
-  return Math.max(1, Math.ceil(n / max));
+/** Un libellé sur k, selon la place : environ 46 px chacun, 8 au plus au-delà d'une semaine. */
+function ticksEvery(n: number, width: number) {
+  return Math.max(1, Math.ceil(n / Math.max(2, Math.min(n <= 12 ? 12 : 8, Math.floor(width / 46)))));
 }
 
 export function BarChart({ data, height = 180, format = (v) => String(v), color = 'var(--series-1)', reference, max }: {
@@ -32,21 +37,22 @@ export function BarChart({ data, height = 180, format = (v) => String(v), color 
   reference?: { value: number; label: string }; max?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const pad = { l: 34, r: reference ? 64 : 8, t: 10, b: 22 };
+  const [box, W] = useWidth<HTMLDivElement>(W0);
+  const pad = { l: 46, r: reference ? 50 : 8, t: 10, b: 24 };
   const top = niceMax(max ?? Math.max(1, reference?.value ?? 0, ...data.map((d) => d.value ?? 0)));
   const iw = W - pad.l - pad.r;
   const ih = height - pad.t - pad.b;
   const band = iw / Math.max(1, data.length);
   const bw = Math.min(24, band * 0.62);
   const y = (v: number) => pad.t + ih - (v / top) * ih;
-  const every = ticksEvery(data.length);
+  const every = ticksEvery(data.length, iw);
   return (
-    <div className="chart" onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Histogramme">
+    <div className="chart" ref={box} onMouseLeave={() => setHover(null)}>
+      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Histogramme">
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(top * f)} y2={y(top * f)} />
-            <text x={pad.l - 6} y={y(top * f) + 4} textAnchor="end">{format(+(top * f).toFixed(1))}</text>
+            <text x={pad.l - 8} y={y(top * f) + 4} textAnchor="end">{format(+(top * f).toFixed(1))}</text>
           </g>
         ))}
         {data.map((d, i) => {
@@ -79,7 +85,7 @@ export function BarChart({ data, height = 180, format = (v) => String(v), color 
         )}
       </svg>
       {hover !== null && (
-        <Tip x={pad.l + band * hover + band / 2} y={y(data[hover].value ?? 0)}>
+        <Tip w={W} x={pad.l + band * hover + band / 2} y={y(data[hover].value ?? 0)}>
           <strong>{data[hover].value === null ? 'Pas de donnée' : format(data[hover].value!)}</strong>
           <span className="muted">{data[hover].full ?? data[hover].label}</span>
         </Tip>
@@ -96,7 +102,8 @@ export function LineChart({ labels, fullLabels, series, height = 180, format = (
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
-  const pad = { l: 34, r: reference ? 64 : 12, t: 12, b: 22 };
+  const [box, W] = useWidth<HTMLDivElement>(W0);
+  const pad = { l: 46, r: reference ? 50 : 14, t: 12, b: 24 };
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   const top = max ?? niceMax(Math.max(1, reference?.value ?? 0, ...all));
   const iw = W - pad.l - pad.r;
@@ -113,17 +120,16 @@ export function LineChart({ labels, fullLabels, series, height = 180, format = (
       pen = true;
     });
     return d;
-  }), [series, n, top, min, height]); // eslint-disable-line react-hooks/exhaustive-deps
-  const every = ticksEvery(n);
+  }), [series, n, top, min, height, W]); // eslint-disable-line react-hooks/exhaustive-deps
+  const every = ticksEvery(n, iw);
   const onMove = (e: React.PointerEvent) => {
-    const box = ref.current!.getBoundingClientRect();
-    const px = ((e.clientX - box.left) / box.width) * W;
+    const px = e.clientX - ref.current!.getBoundingClientRect().left;
     const i = Math.round(((px - pad.l) / iw) * (n - 1));
     setHover(Math.max(0, Math.min(n - 1, i)));
   };
   return (
-    <div className="chart" onMouseLeave={() => setHover(null)}>
-      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Courbe" onPointerMove={onMove}
+    <div className="chart" ref={box} onMouseLeave={() => setHover(null)}>
+      <svg ref={ref} width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Courbe" onPointerMove={onMove}
         tabIndex={0} onKeyDown={(e) => {
           if (e.key === 'ArrowRight') setHover((h) => Math.min(n - 1, (h ?? -1) + 1));
           if (e.key === 'ArrowLeft') setHover((h) => Math.max(0, (h ?? n) - 1));
@@ -133,7 +139,7 @@ export function LineChart({ labels, fullLabels, series, height = 180, format = (
           return (
             <g key={f}>
               <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} />
-              <text x={pad.l - 6} y={y(v) + 4} textAnchor="end">{format(+v.toFixed(1))}</text>
+              <text x={pad.l - 8} y={y(v) + 4} textAnchor="end">{format(+v.toFixed(1))}</text>
             </g>
           );
         })}
@@ -159,7 +165,7 @@ export function LineChart({ labels, fullLabels, series, height = 180, format = (
         <line className="axis-line" x1={pad.l} x2={W - pad.r} y1={pad.t + ih} y2={pad.t + ih} />
       </svg>
       {hover !== null && (
-        <Tip x={x(hover)} y={pad.t}>
+        <Tip w={W} x={x(hover)} y={pad.t}>
           {series.map((s) => (
             <div key={s.name}>
               <strong style={{ display: 'inline' }}>{s.values[hover] === null ? '–' : format(s.values[hover]!)}</strong>{' '}

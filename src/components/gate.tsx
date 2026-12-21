@@ -1,6 +1,7 @@
-import { Delete, Lock, ShieldCheck, Sparkles } from 'lucide-react';
+import { Delete, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { verifyPin } from '../lib/security';
+import { LogoMark } from './icons';
 
 export function Onboarding({ onDone }: { onDone: (name: string, demo: boolean) => void }) {
   const [name, setName] = useState('');
@@ -9,8 +10,8 @@ export function Onboarding({ onDone }: { onDone: (name: string, demo: boolean) =
   return (
     <div className="fullscreen">
       <div className="onboard">
-        <span className="brand-mark"><Sparkles size={26} /></span>
-        <h1>Bienvenue dans <span className="gradient-text">Life OS</span></h1>
+        <LogoMark size={56} />
+        <h1>Bienvenue dans Life OS</h1>
         <p className="muted">Votre tableau de bord personnel pour piloter journées, objectifs, habitudes et équilibre.</p>
         <input className="input" style={{ maxWidth: 320, textAlign: 'center' }} placeholder="Votre prénom" value={name} autoFocus
           onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(false); }} aria-label="Votre prénom" />
@@ -58,7 +59,7 @@ export function LockScreen({ salt, hash, onUnlock }: { salt: string; hash: strin
   return (
     <div className="fullscreen">
       <div className="onboard">
-        <span className="brand-mark"><Lock size={24} /></span>
+        <span className="tile-icon lg"><Lock size={24} /></span>
         <h1 style={{ fontSize: 22 }}>Life OS est verrouillé</h1>
         <p className="muted small">Saisissez votre code, puis Entrée.</p>
         <div className={`pin-dots ${err ? 'shake' : ''}`} aria-live="polite" aria-label={`${pin.length} chiffres saisis`}>

@@ -52,7 +52,7 @@ export async function checkReminders(): Promise<void> {
   };
   if (n.planning && inWindow(toMinutes(n.planning), now)) {
     const count = await db.tasks.where('date').equals(day).filter((t) => !t.done).count();
-    await fire('planning', 'Planifier ma journée', count ? `${count} élément(s) prévus aujourd'hui.` : 'Rien de prévu pour l\'instant : définissez vos 3 priorités.');
+    await fire('planning', 'Planifier ma journée', count ? `${count} ${count > 1 ? 'éléments prévus' : 'élément prévu'} aujourd'hui.` : 'Rien de prévu pour l\'instant : définissez vos 3 priorités.');
   }
   if (n.journal && inWindow(toMinutes(n.journal), now)) {
     await fire('journal', 'Bilan de la journée', 'Trois minutes pour noter une réussite, un apprentissage et la priorité de demain.');
@@ -62,7 +62,7 @@ export async function checkReminders(): Promise<void> {
     for (const h of habits) {
       if (!isDue(h, day) || !inWindow(toMinutes(h.reminderTime!), now)) continue;
       const done = await db.habitLogs.get(`${h.id}|${day}`);
-      if (!done?.done) await fire(`habit-${h.id}`, `${h.icon} ${h.name}`, 'C\'est le moment de votre habitude.');
+      if (!done?.done) await fire(`habit-${h.id}`, h.name, 'C\'est le moment de votre habitude.');
     }
   }
   if (n.tasks) {

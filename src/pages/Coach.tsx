@@ -14,6 +14,9 @@ import {
 import { durationLabel, fmtLong, fmtShort, fmtWeekday, shiftKey, weekStart } from '../lib/dates';
 import { useSnapshot, useToday } from '../lib/hooks';
 import { usePrefs } from '../lib/settings';
+import { count } from '../lib/text';
+import { Slider } from '../components/controls';
+import { PriorityTag } from '../components/icons';
 
 type Tab = 'analysis' | 'review' | 'week' | 'reflect';
 
@@ -24,7 +27,7 @@ export default function Coach() {
     <Page title="Coach" sub="Recommandations tirées uniquement de vos données">
       <div className="notice" style={{ marginBottom: 16 }}>
         <ShieldCheck size={16} />
-        <span>Ce coach fonctionne entièrement sur votre appareil, avec des règles transparentes : chaque conseil affiche les chiffres sur lesquels il repose. Il n'invente rien et ne voit que ce que vous avez saisi ici. Aucun service d'IA externe n'est contacté.</span>
+        <span>Chaque conseil affiche les chiffres sur lesquels il repose. Le coach ne voit que ce que vous avez saisi ici, n'invente rien, et rien ne quitte votre appareil.</span>
       </div>
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} options={[
         { id: 'analysis', label: 'Analyse' }, { id: 'review', label: 'Bilan de la semaine' }, { id: 'week', label: 'Organiser ma semaine' }, { id: 'reflect', label: 'Questions de réflexion' },
@@ -71,12 +74,12 @@ function Analysis() {
       </div>
       <Card title="Données analysées">
         <div className="col gap-8 small">
-          <span>{cov.active} jour(s) avec des données sur les {cov.days} derniers</span>
-          <span>{s.habits.filter((h) => !h.archived).length} habitude(s) active(s), {s.habitLogs.length} coche(s)</span>
-          <span>{s.tasks.length} tâche(s) et événement(s)</span>
-          <span>{s.goals.filter((g) => g.status === 'active').length} objectif(s) actif(s)</span>
-          <span>{s.health.length} saisie(s) santé</span>
-          <span>{s.journal.length} page(s) de journal</span>
+          <span>{count(cov.active, 'jour')} avec des données sur les {cov.days} derniers</span>
+          <span>{count(s.habits.filter((h) => !h.archived).length, 'habitude active')}, {count(s.habitLogs.length, 'jour coché', 'jours cochés')}</span>
+          <span>{count(s.tasks.filter((t) => t.kind === 'task').length, 'tâche')}, {count(s.tasks.filter((t) => t.kind === 'event').length, 'événement')}</span>
+          <span>{count(s.goals.filter((g) => g.status === 'active').length, 'objectif en cours', 'objectifs en cours')}</span>
+          <span>{count(s.health.length, 'saisie santé', 'saisies santé')}</span>
+          <span>{count(s.journal.length, 'page')} de journal</span>
         </div>
         <p className="tiny faint mt-16">Plus vous saisissez régulièrement, plus les recommandations sont pertinentes. Une corrélation observée dans vos données n'est jamais présentée comme une cause.</p>
       </Card>
@@ -103,7 +106,7 @@ function Review() {
     { label: 'Habitudes tenues', value: snap.habitRate === null ? '–' : `${Math.round(snap.habitRate * 100)} %` },
     { label: 'Sommeil moyen', value: n(snap.sleep, ' h') },
     { label: 'Énergie moyenne', value: n(snap.energy, '/5') },
-    { label: 'Activité', value: durationLabel(snap.activity) },
+    { label: 'Activité', value: snap.activity === null ? '–' : durationLabel(snap.activity) },
     { label: 'Étapes franchies', value: String(snap.steps) },
     { label: 'Objectifs atteints', value: String(snap.goalsDone) },
     { label: 'Pages de journal', value: String(snap.journal) },
@@ -155,15 +158,15 @@ function WeekPlan() {
           Je répartis vos tâches non planifiées et en retard sur les jours restants de la semaine, priorités hautes d'abord, en remplissant les jours les moins chargés, sans dépasser la capacité que vous fixez.
         </p>
         <Field label={`Capacité par jour : ${durationLabel(capacity)} de tâches`}>
-          <input type="range" min={60} max={600} step={30} value={capacity} onChange={(e) => { setCapacity(+e.target.value); setApplied(false); }} />
+          <Slider min={60} max={600} step={30} value={capacity} label="Capacité par jour" format={durationLabel} onChange={(v) => { setCapacity(v); setApplied(false); }} />
         </Field>
         {moves.length ? (
           <>
             <div className="list mt-16">
               {moves.map((m) => (
                 <div className="item" key={m.task.id}>
-                  <span className={`prio ${m.task.priority}`} />
                   <span className="grow ellipsis">{m.task.title}</span>
+                  <PriorityTag priority={m.task.priority} />
                   <span className="tiny faint">{m.task.date ? `en retard (${fmtShort(m.task.date)})` : 'non planifiée'}</span>
                   <span className="chip accent">{m.to === today ? 'Aujourd\'hui' : fmtWeekday(m.to)}</span>
                 </div>
@@ -172,7 +175,7 @@ function WeekPlan() {
             <button className="btn primary mt-16" disabled={applied} onClick={async () => {
               for (const m of moves) await updateTask(m.task.id, { date: m.to, start: null });
               setApplied(true);
-              toast(`${moves.length} tâche(s) planifiée(s)`);
+              toast(count(moves.length, 'tâche planifiée'));
             }}>Appliquer cette répartition</button>
           </>
         ) : <Empty icon={<CheckCircle2 size={20} />} title="Rien à répartir">Aucune tâche non planifiée ou en retard. Ajoutez-en depuis Aujourd'hui (sans date) pour les répartir ici.</Empty>}

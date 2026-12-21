@@ -113,8 +113,21 @@ export function goalStats(goals: Goal[], today: DayKey = todayKey()) {
     active: active.length,
     overdue: overdue.length,
     rate: decided ? done.length / decided : null,
+    decided, // base du taux : objectifs atteints ou dont l'échéance est passée
     avgProgress: mean(active.map(goalProgress)),
   };
+}
+
+/** En dessous, un taux d'objectifs ne veut rien dire : il est masqué et sa base est expliquée. */
+export const MIN_GOAL_BASE = 3;
+
+/** Taux de réalisation tel qu'il s'affiche : toujours avec sa base, et masqué si elle est trop faible. */
+export function goalRateDisplay(st: { rate: number | null; done: number; decided: number }): { value: string; hint: string } {
+  if (st.rate === null) return { value: '–', hint: 'Aucun objectif arrivé à terme' };
+  if (st.decided < MIN_GOAL_BASE) {
+    return { value: '–', hint: `Trop tôt : ${st.decided} ${st.decided > 1 ? 'objectifs arrivés' : 'objectif arrivé'} à terme, il en faut ${MIN_GOAL_BASE}` };
+  }
+  return { value: `${Math.round(st.rate * 100)} %`, hint: `${st.done} ${st.done > 1 ? 'atteints' : 'atteint'} sur ${st.decided} arrivés à terme` };
 }
 
 export interface HabitRank {

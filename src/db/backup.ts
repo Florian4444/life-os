@@ -1,5 +1,7 @@
 import { BACKUP_TABLES, db, type BackupTable } from './db';
 import { log } from './repo';
+import { todayKey } from '../lib/dates';
+import { setPrefs } from '../lib/settings';
 
 // Sauvegarde complète au format JSON versionné, et restauration après validation.
 
@@ -65,6 +67,21 @@ export function download(filename: string, content: string, type = 'application/
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Télécharge une sauvegarde complète et note sa date. */
+export async function saveBackupFile(): Promise<void> {
+  const b = await exportAll();
+  download(`life-os-sauvegarde-${todayKey()}.json`, JSON.stringify(b, null, 2));
+  await setPrefs({ lastBackupAt: Date.now() });
+}
+
+export const BACKUP_MAX_DAYS = 7;
+
+/** État de la sauvegarde : âge en jours (null si aucune) et besoin d'un rappel. */
+export function backupStatus(lastBackupAt: number | null, now = Date.now()): { days: number | null; due: boolean } {
+  const days = lastBackupAt ? Math.floor((now - lastBackupAt) / 86400000) : null;
+  return { days, due: days === null || days > BACKUP_MAX_DAYS };
 }
 
 export function toCSV(rows: Record<string, unknown>[], columns: string[]): string {

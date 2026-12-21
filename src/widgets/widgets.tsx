@@ -1,269 +1,353 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight, Bot, CalendarClock, CheckCircle2, Droplets, Flame, Moon, NotebookPen, Sparkles, Target, TrendingUp, Zap,
+  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, Droplets, Flame, Hourglass, Moon, NotebookPen, Plus, Repeat, Target, TrendingUp,
 } from 'lucide-react';
-import { useState } from 'react';
+import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../db/db';
-import { saveHealth, saveJournal, toggleHabit } from '../db/repo';
+import { saveHealth, saveJournal, toggleTask } from '../db/repo';
 import { TaskEditor, TaskRow } from '../components/editors';
 import { BarChart } from '../components/charts';
-import { Card, ENERGY, Empty, Progress, Rating, Ring, useToast } from '../components/ui';
+import { HabitTile } from '../components/habit';
+import { ENERGY_LABELS, PriorityTag } from '../components/icons';
+import { Card, Empty, Progress, Rating, useToast } from '../components/ui';
 import { useEditors } from '../components/layout';
+import { areaColor, areaLabel } from '../lib/areas';
 import { insights } from '../lib/coach';
-import { fmt, fmtShort, fmtWeekday, lastDays, range, shiftKey, weekStart } from '../lib/dates';
-import { goalProgress, horizonLabel } from '../lib/goals';
-import { currentStreak, isDue } from '../lib/habits';
-import { useSnapshot, useToday } from '../lib/hooks';
+import { durationLabel, fmt, fmtShort, fmtWeekday, lastDays, range, shiftKey, toMinutes, weekStart } from '../lib/dates';
+import { goalProgress } from '../lib/goals';
+import { isDue } from '../lib/habits';
+import { useIsMobile, useJustDone, useNow, useSnapshot, useToday } from '../lib/hooks';
+import { nextAction, type NextAction } from '../lib/planner';
 import { usePrefs } from '../lib/settings';
 import { activeDays, dayScore, dayScores, doneByHabit, regularityStreak } from '../lib/stats';
+import { count, plural } from '../lib/text';
 import type { Task } from '../db/schema';
 
-const more = (to: string, label = 'Tout voir') => <Link to={to} className="btn ghost sm">{label}<ArrowRight size={14} /></Link>;
+const dec = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
-export function ProgressWidget() {
-  const s = useSnapshot();
-  const today = useToday();
-  if (!s) return <Card title="Progression du jour" icon={<TrendingUp size={16} />} />;
-  const sc = dayScore(s, doneByHabit(s.habitLogs), today);
-  const pct = sc.score === null ? 0 : sc.score;
-  const msg = sc.score === null ? 'Rien de prévu pour l\'instant : ajoutez une tâche ou une habitude.'
-    : pct >= 1 ? 'Journée bouclée. Bravo !' : pct >= 0.6 ? 'Belle lancée, continuez.' : pct > 0 ? 'C\'est parti, un pas après l\'autre.' : 'Commencez par la plus petite action.';
+/* ---------- Carte du tableau de bord ---------- */
+
+/** Vrai pour les cartes secondaires sur mobile : elles se présentent repliées, sur une ligne avec leur information clé. */
+export const FoldCtx = createContext(false);
+
+function WidgetCard({ title, icon, link, summary, children }: {
+  title: string; icon: ReactNode; link?: { to: string; label: string }; summary: ReactNode; children?: ReactNode;
+}) {
+  const fold = useContext(FoldCtx);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const more = link && <Link to={link.to} className="more" aria-label={`${link.label} : ${title}`}>{link.label}<ArrowRight size={14} aria-hidden /></Link>;
+  if (!fold) return <Card title={title} icon={icon} actions={more}>{children}</Card>;
   return (
-    <Card title="Progression du jour" icon={<TrendingUp size={16} />} className="hero">
-      <div className="row gap-24">
-        <Ring value={pct} size={128}>
-          <div className="hero-number" style={{ fontSize: 32 }}>{sc.score === null ? '–' : `${Math.round(pct * 100)}%`}</div>
-        </Ring>
-        <div className="col gap-12 grow">
-          <div className="stat"><span className="label">Tâches</span><span className="value" style={{ fontSize: 20 }}>{sc.tasksDone}<span className="faint">/{sc.tasksTotal}</span></span></div>
-          <div className="stat"><span className="label">Habitudes</span><span className="value" style={{ fontSize: 20 }}>{sc.habitsDone}<span className="faint">/{sc.habitsDue}</span></span></div>
-        </div>
-      </div>
-      <p className="small muted mt-16">{msg}</p>
-    </Card>
+    <section className={`card fold ${open ? 'open' : ''}`}>
+      <button type="button" className="fold-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+        <span className="icon" aria-hidden>{icon}</span><h2>{title}</h2>
+        <span className="summary ellipsis">{summary}</span><ChevronDown size={16} className="chev" aria-hidden />
+      </button>
+      {open && <div className="fold-body" id={id}>{children}{more}</div>}
+    </section>
   );
 }
+
+/* ---------- Votre journée ---------- */
+
+function reason({ when, minutes, task }: NextAction): string {
+  if (when === 'now') return minutes ? `En cours depuis ${durationLabel(minutes)}` : 'C\'est maintenant';
+  if (when === 'soon') return `Dans ${durationLabel(minutes)}`;
+  if (when === 'late') return `Prévue à ${task.start}, pas encore terminée`;
+  if (when === 'later') return `Plus tard, à ${task.start}`;
+  return 'Quand vous voulez, aucun horaire fixé';
+}
+
+export function DayHero() {
+  const s = useSnapshot();
+  const today = useToday();
+  const now = useNow();
+  const toast = useToast();
+  const { open } = useEditors();
+  const [edit, setEdit] = useState<Task | null>(null);
+  const entry = useLiveQuery(() => db.health.get(today), [today]);
+  if (!s) return <section className="hero-day" />;
+  const sc = dayScore(s, doneByHabit(s.habitLogs), today);
+  const items = s.tasks.filter((t) => t.date === today);
+  const next = nextAction(items, now);
+  const then = items.filter((t) => t.start && t.id !== next?.task.id && toMinutes(t.start) > now && !(t.done && t.kind === 'task'))
+    .sort((a, b) => a.start!.localeCompare(b.start!)).slice(0, 2);
+  const t = next?.task;
+  return (
+    <section className="hero-day" aria-label="Votre journée">
+      <div className="hero-next">
+        <h2 className="eyebrow">{t ? 'Prochaine action' : 'Votre journée'}</h2>
+        {t && next ? (
+          <div className="hero-focus" key={t.id}>
+            <p className="hero-title">{t.title}</p>
+            <div className="hero-meta">
+              <span className={next.when === 'now' || next.when === 'soon' ? 'strong' : ''}>{reason(next)}</span>
+              <span className="tabular row gap-4"><Hourglass size={13} aria-hidden />{durationLabel(t.duration)}</span>
+              {t.kind === 'task' && <PriorityTag priority={t.priority} />}
+              <span className="row gap-4 hide-sm"><span className="dot" style={{ background: areaColor(t.area) }} />{areaLabel(t.area)}</span>
+            </div>
+            <div className="row gap-8">
+              {t.kind === 'task' && (
+                <button className="btn primary" onClick={async () => { await toggleTask(t); toast('Tâche terminée', { label: 'Annuler', run: () => toggleTask({ ...t, done: true }) }); }}><Check size={16} />Terminer</button>
+              )}
+              <button className="btn" onClick={() => setEdit(t)}>Modifier</button>
+            </div>
+          </div>
+        ) : (
+          <div className="hero-focus">
+            <p className="hero-title">{sc.tasksDone ? 'Tout est fait pour aujourd\'hui' : 'Rien de prévu pour l\'instant'}</p>
+            <p className="muted">{sc.tasksDone ? 'Profitez-en, ou avancez sur un objectif.' : 'Choisissez une seule chose qui compterait vraiment aujourd\'hui.'}</p>
+            {sc.tasksDone ? <Link className="btn" to="/goals">Voir mes objectifs</Link> : <button className="btn primary" onClick={() => open({ kind: 'task' })}>Choisir ma première tâche</button>}
+          </div>
+        )}
+        {!!then.length && (
+          <p className="hero-then"><span className="faint">Ensuite</span>{then.map((x) => <span key={x.id} className="ellipsis"><b className="tabular">{x.start}</b> {x.title}</span>)}</p>
+        )}
+      </div>
+
+      <div className="hero-side">
+        <h3 className="eyebrow">Avancement</h3>
+        <div className="figure">{sc.score === null ? '–' : <>{Math.round(sc.score * 100)}<small> %</small></>}</div>
+        <Part label="Tâches" done={sc.tasksDone} total={sc.tasksTotal} />
+        <Part label="Habitudes" done={sc.habitsDone} total={sc.habitsDue} />
+      </div>
+
+      <div className="hero-side hero-energy">
+        <h3 className="eyebrow">Énergie</h3>
+        <Rating kind="energy" label="Énergie du jour" labels={ENERGY_LABELS} value={entry?.energy} onChange={(energy) => saveHealth(today, { energy })} />
+      </div>
+      {edit && <TaskEditor task={edit} onClose={() => setEdit(null)} />}
+    </section>
+  );
+}
+
+function Part({ label, done, total }: { label: string; done: number; total: number }) {
+  return (
+    <div className="part">
+      <div className="row between small"><span className="muted">{label}</span><span className="tabular">{total ? `${done} sur ${total}` : '–'}</span></div>
+      <Progress value={total ? (done / total) * 100 : 0} thin label={label} />
+    </div>
+  );
+}
+
+/* ---------- Tâches et habitudes ---------- */
 
 export function TasksWidget() {
   const today = useToday();
+  const mobile = useIsMobile();
   const [edit, setEdit] = useState<Task | null>(null);
   const { open } = useEditors();
-  const tasks = useLiveQuery(() => db.tasks.where('date').equals(today).toArray(), [today]);
-  const upcoming = (tasks ?? []).filter((t) => !t.done && t.kind === 'task')
-    .sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99') || a.order - b.order).slice(0, 6);
+  const all = useLiveQuery(() => db.tasks.where('date').equals(today).toArray(), [today]);
+  const just = useJustDone(all);
+  const tasks = (all ?? []).filter((t) => t.kind === 'task');
+  const todo = tasks.filter((t) => !t.done || just.has(t.id)).sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99') || a.order - b.order);
+  const shown = todo.slice(0, mobile ? 4 : 6);
+  const left = todo.filter((t) => !t.done).length;
   return (
-    <Card title="Tâches à venir" icon={<CheckCircle2 size={16} />} actions={more('/today')}>
-      {upcoming.length ? (
-        <div className="list">{upcoming.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
-      ) : (
-        <Empty title={tasks?.some((t) => t.kind === 'task') ? 'Tout est fait pour aujourd\'hui' : 'Aucune tâche aujourd\'hui'}
+    <WidgetCard title="À faire aujourd'hui" icon={<CheckCircle2 size={16} />} link={{ to: '/today', label: 'Tout voir' }} summary={left ? count(left, 'tâche') : 'Rien à faire'}>
+      {shown.length ? (
+        <div className="list tasks">
+          {shown.map((t) => <TaskRow key={t.id} task={t} leaving={just.has(t.id)} onEdit={() => setEdit(t)} />)}
+          {todo.length > shown.length && <Link to="/today" className="more-line">Et {count(todo.length - shown.length, 'autre tâche')}</Link>}
+        </div>
+      ) : all && (
+        <Empty title={tasks.length ? 'Tout est fait pour aujourd\'hui' : 'Aucune tâche aujourd\'hui'}
           action={<button className="btn sm" onClick={() => open({ kind: 'task' })}>Ajouter une tâche</button>} />
       )}
       {edit && <TaskEditor task={edit} onClose={() => setEdit(null)} />}
-    </Card>
-  );
-}
-
-export function EventsWidget() {
-  const today = useToday();
-  const events = useLiveQuery(() => db.tasks.where('date').between(today, shiftKey(today, 14), true, true).filter((t) => t.kind === 'event').toArray(), [today]);
-  const sorted = (events ?? []).sort((a, b) => (a.date! + (a.start ?? '')).localeCompare(b.date! + (b.start ?? ''))).slice(0, 5);
-  return (
-    <Card title="Événements importants" icon={<CalendarClock size={16} />} actions={more('/calendar', 'Calendrier')}>
-      {sorted.length ? (
-        <div className="list">
-          {sorted.map((e) => (
-            <div className="item" key={e.id}>
-              <div style={{ width: 44, textAlign: 'center', flex: 'none' }}>
-                <div className="tiny faint">{e.date === today ? 'Auj.' : fmtWeekday(e.date!)}</div>
-                <div style={{ fontWeight: 650 }}>{fmt(e.date!, 'd')}</div>
-              </div>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="ellipsis" style={{ fontWeight: 500 }}>{e.title}</div>
-                <div className="tiny faint">{e.start ?? 'Journée'} · {fmtShort(e.date!)}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : <Empty title="Rien d'important dans les 14 prochains jours" />}
-    </Card>
+    </WidgetCard>
   );
 }
 
 export function HabitsWidget() {
   const today = useToday();
-  const toast = useToast();
   const { open } = useEditors();
   const habits = useLiveQuery(() => db.habits.filter((h) => !h.archived).sortBy('order'), []);
   const logs = useLiveQuery(() => db.habitLogs.toArray(), []);
-  if (!habits || !logs) return <Card title="Habitudes du jour" icon={<Flame size={16} />} />;
-  const done = doneByHabit(logs);
-  const due = habits.filter((h) => isDue(h, today));
+  const done = doneByHabit(logs ?? []);
+  const due = (habits ?? []).filter((h) => isDue(h, today));
+  const n = due.filter((h) => done.get(h.id)?.has(today)).length;
   return (
-    <Card title="Habitudes du jour" icon={<Flame size={16} />} actions={more('/habits')}>
-      {due.length ? (
-        <div className="col gap-4">
-          {due.map((h) => {
-            const on = done.get(h.id)?.has(today) ?? false;
-            const streak = currentStreak(h, done.get(h.id) ?? new Set(), today);
-            return (
-              <button key={h.id} className={`habit-tile ${on ? 'on' : ''}`} style={{ padding: '8px 10px' }} aria-pressed={on}
-                onClick={async () => { await toggleHabit(h, today); if (!on) toast(`${h.icon} ${h.name} : fait !`); }}>
-                <span className="emoji" style={{ width: 34, height: 34, fontSize: 18 }}>{h.icon}</span>
-                <span className="grow ellipsis" style={{ fontWeight: 500 }}>{h.name}</span>
-                {streak > 0 && <span className="flame"><Flame size={13} />{streak}</span>}
-                <span className={`check round ${on ? 'on' : ''}`} aria-hidden><CheckCircle2 size={13} /></span>
-              </button>
-            );
-          })}
-        </div>
-      ) : <Empty title="Aucune habitude prévue aujourd'hui" action={<button className="btn sm" onClick={() => open({ kind: 'habit' })}>Créer une habitude</button>} />}
-    </Card>
+    <WidgetCard title="Habitudes du jour" icon={<Repeat size={16} />} link={{ to: '/habits', label: 'Tout voir' }} summary={due.length ? `${n} sur ${due.length}` : 'Aucune prévue'}>
+      {due.length ? <div className="habit-list">{due.map((h) => <HabitTile key={h.id} habit={h} done={done.get(h.id) ?? new Set()} today={today} />)}</div>
+        : habits && logs && <Empty title="Aucune habitude prévue aujourd'hui" action={<button className="btn sm" onClick={() => open({ kind: 'habit' })}>Créer une habitude</button>} />}
+    </WidgetCard>
   );
 }
+
+/* ---------- Objectifs et événements ---------- */
 
 export function GoalsWidget() {
   const goals = useLiveQuery(() => db.goals.where('status').equals('active').toArray(), []);
   const { open } = useEditors();
   const list = (goals ?? []).sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.targetDate ?? '9').localeCompare(b.targetDate ?? '9')).slice(0, 4);
   return (
-    <Card title="Objectifs prioritaires" icon={<Target size={16} />} actions={more('/goals')}>
+    <WidgetCard title="Objectifs" icon={<Target size={16} />} link={{ to: '/goals', label: 'Tout voir' }} summary={goals?.length ? `${goals.length} en cours` : 'Aucun en cours'}>
       {list.length ? (
-        <div className="col gap-16">
+        <div className="goal-list">
           {list.map((g) => {
             const p = goalProgress(g);
+            const facts = [
+              g.steps.length ? `${g.steps.filter((x) => x.done).length} sur ${count(g.steps.length, 'étape')}` : null,
+              g.targetDate ? `échéance le ${fmtShort(g.targetDate)}` : null,
+            ].filter(Boolean).join(' · ');
             return (
-              <Link to={`/goals?open=${g.id}`} key={g.id} className="col gap-4">
-                <div className="row between"><span className="ellipsis" style={{ fontWeight: 500 }}>{g.title}</span><span className="small muted tabular">{p} %</span></div>
-                <Progress value={p} thin />
-                <span className="tiny faint">{horizonLabel(g.horizon)}{g.targetDate ? ` · échéance ${fmtShort(g.targetDate)}` : ''}{g.steps.length ? ` · ${g.steps.filter((s) => s.done).length}/${g.steps.length} étapes` : ''}</span>
+              <Link to={`/goals?open=${g.id}`} key={g.id} className="goal-line">
+                <span className="row between gap-12"><span className="ellipsis name">{g.title}</span><span className="num">{p} %</span></span>
+                <Progress value={p} thin label={g.title} />
+                <span className="tiny muted">{facts || 'Sans étapes ni échéance'}</span>
               </Link>
             );
           })}
         </div>
-      ) : <Empty title="Aucun objectif actif" action={<button className="btn sm" onClick={() => open({ kind: 'goal' })}>Définir un objectif</button>} />}
-    </Card>
+      ) : goals && <Empty title="Aucun objectif en cours" action={<button className="btn sm" onClick={() => open({ kind: 'goal' })}>Définir un objectif</button>} />}
+    </WidgetCard>
   );
 }
+
+export function EventsWidget() {
+  const today = useToday();
+  const events = useLiveQuery(() => db.tasks.where('date').between(today, shiftKey(today, 14), true, true).filter((t) => t.kind === 'event').toArray(), [today]);
+  const sorted = (events ?? []).sort((a, b) => (a.date! + (a.start ?? '')).localeCompare(b.date! + (b.start ?? ''))).slice(0, 4);
+  const day = (d: string) => (d === today ? 'Aujourd\'hui' : d === shiftKey(today, 1) ? 'Demain' : fmtWeekday(d));
+  return (
+    <WidgetCard title="Événements à venir" icon={<CalendarClock size={16} />} link={{ to: '/calendar', label: 'Calendrier' }}
+      summary={sorted[0] ? `${day(sorted[0].date!)}${sorted[0].start ? `, ${sorted[0].start}` : ''}` : 'Rien sous 14 jours'}>
+      {sorted.length ? (
+        <div className="event-list">
+          {sorted.map((e) => (
+            <Link to={`/today?date=${e.date}`} className="event-line" key={e.id}>
+              <span className="event-date"><b>{fmt(e.date!, 'd')}</b><span>{fmt(e.date!, 'MMM')}</span></span>
+              <span className="grow"><span className="ellipsis name">{e.title}</span><span className="tiny muted">{day(e.date!)}{e.start ? ` à ${e.start}` : ''}</span></span>
+            </Link>
+          ))}
+        </div>
+      ) : events && <Empty title="Rien de prévu dans les 14 prochains jours" />}
+    </WidgetCard>
+  );
+}
+
+/* ---------- Santé ---------- */
 
 export function WellbeingWidget() {
   const today = useToday();
   const prefs = usePrefs();
   const entry = useLiveQuery(() => db.health.get(today), [today]);
-  const last = useLiveQuery(() => db.health.where('date').below(today).reverse().first(), [today]);
+  const last = useLiveQuery(() => db.health.where('date').below(today).reverse().filter((h) => h.sleepHours != null).first(), [today]);
   const sleep = entry?.sleepHours ?? null;
+  const water = entry?.waterGlasses ?? null;
+  const goal = prefs?.goals.water ?? 8;
   return (
-    <Card title="Sommeil et énergie" icon={<Zap size={16} />} actions={more('/health', 'Saisir')}>
-      <div className="grid grid-2">
+    <WidgetCard title="Sommeil et hydratation" icon={<Moon size={16} />} link={{ to: '/health', label: 'Saisir' }}
+      summary={[sleep !== null && `${dec(sleep)} h`, water !== null && count(water, 'verre')].filter(Boolean).join(' · ') || 'À saisir'}>
+      <div className="duo">
         <div className="stat">
-          <span className="label row gap-4"><Moon size={13} />Nuit dernière</span>
-          <span className="value">{sleep !== null ? `${String(sleep).replace('.', ',')} h` : '–'}</span>
-          <span className="hint">{sleep === null ? (last?.sleepHours ? `Dernière saisie : ${String(last.sleepHours).replace('.', ',')} h` : 'Non renseigné') : `Objectif ${prefs?.goals.sleep ?? 8} h`}</span>
+          <span className="label"><Moon size={14} aria-hidden />Nuit dernière</span>
+          <span className="value">{sleep === null ? '–' : <>{dec(sleep)}<small> h</small></>}</span>
+          <span className="hint">{sleep !== null ? `Objectif : ${dec(prefs?.goals.sleep ?? 8)} h` : last ? `Dernière nuit saisie : ${dec(last.sleepHours!)} h, le ${fmtShort(last.date)}` : 'Non renseignée'}</span>
         </div>
         <div className="stat">
-          <span className="label row gap-4"><Droplets size={13} />Hydratation</span>
-          <div className="row">
-            <span className="value">{entry?.waterGlasses ?? 0}<span className="faint" style={{ fontSize: 15 }}>/{prefs?.goals.water ?? 8}</span></span>
-            <button className="btn sm" onClick={() => saveHealth(today, { waterGlasses: (entry?.waterGlasses ?? 0) + 1 })} aria-label="Ajouter un verre d'eau">+1 verre</button>
-          </div>
+          <span className="label"><Droplets size={14} aria-hidden />Eau</span>
+          <span className="value">{water ?? '–'}<small> sur {count(goal, 'verre')}</small></span>
+          <div className="glasses" aria-hidden>{Array.from({ length: goal }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</div>
+          <button className="btn sm" onClick={() => saveHealth(today, { waterGlasses: (water ?? 0) + 1 })}><Plus size={14} />Un verre</button>
         </div>
       </div>
-      <div className="mt-16">
-        <span className="small muted">Énergie du jour</span>
-        <div className="mt-8"><Rating small value={entry?.energy} icons={ENERGY} labels={['Épuisé', 'Fatigué', 'Correct', 'En forme', 'Plein d\'énergie']} onChange={(energy) => saveHealth(today, { energy })} /></div>
-      </div>
-    </Card>
+    </WidgetCard>
   );
 }
+
+/* ---------- Tendances ---------- */
 
 export function WeekWidget() {
   const s = useSnapshot();
   const today = useToday();
-  if (!s) return <Card title="Progression hebdomadaire" />;
   const w = weekStart(today);
-  const days = range(w, shiftKey(w, 6));
-  const scores = dayScores(s, days);
+  const scores = s ? dayScores(s, range(w, shiftKey(w, 6))) : [];
   const past = scores.filter((x) => x.date <= today && x.score !== null);
   const avg = past.length ? past.reduce((a, x) => a + x.score!, 0) / past.length : null;
   const tasks = scores.reduce((a, x) => a + x.tasksDone, 0);
   const habits = scores.reduce((a, x) => a + x.habitsDone, 0);
+  const avgText = avg === null ? '–' : `${Math.round(avg * 100)} %`;
   return (
-    <Card title="Progression hebdomadaire" icon={<TrendingUp size={16} />} actions={more('/analytics', 'Statistiques')}>
-      <div className="row gap-24 wrap" style={{ marginBottom: 8 }}>
-        <div className="stat"><span className="label">Score moyen</span><span className="value">{avg === null ? '–' : `${Math.round(avg * 100)} %`}</span></div>
-        <div className="stat"><span className="label">Tâches terminées</span><span className="value">{tasks}</span></div>
-        <div className="stat"><span className="label">Habitudes tenues</span><span className="value">{habits}</span></div>
-      </div>
-      <BarChart height={150} max={100} format={(v) => `${Math.round(v)} %`}
-        data={scores.map((x) => ({ label: fmtWeekday(x.date), full: fmt(x.date, 'EEEE d MMMM'), value: x.date > today || x.score === null ? null : Math.round(x.score * 100) }))} />
-    </Card>
+    <WidgetCard title="Votre semaine" icon={<TrendingUp size={16} />} link={{ to: '/analytics', label: 'Statistiques' }} summary={avg === null ? 'Pas encore de données' : `${avgText} en moyenne`}>
+      {s && (
+        <div className="week">
+          <div className="week-figures">
+            <div className="stat"><span className="label">Réalisé en moyenne</span><span className="value">{avgText}</span><span className="hint">{past.length ? `sur ${count(past.length, 'jour')} de cette semaine` : 'aucun jour renseigné'}</span></div>
+            <div className="stat"><span className="label">{plural(tasks, 'Tâche terminée')}</span><span className="value">{tasks}</span></div>
+            <div className="stat"><span className="label">{plural(habits, 'Habitude tenue')}</span><span className="value">{habits}</span></div>
+          </div>
+          <BarChart height={176} max={100} format={(v) => `${Math.round(v)} %`}
+            data={scores.map((x) => ({ label: fmtWeekday(x.date), full: fmt(x.date, 'EEEE d MMMM'), value: x.date > today || x.score === null ? null : Math.round(x.score * 100) }))} />
+        </div>
+      )}
+    </WidgetCard>
   );
 }
 
 export function StreakWidget() {
   const s = useSnapshot();
   const today = useToday();
-  if (!s) return <Card title="Régularité" />;
-  const active = activeDays(s);
+  const active = s ? activeDays(s) : new Set<string>();
   const streak = regularityStreak(active, today);
   const days = lastDays(28, today);
-  const count = days.filter((d) => active.has(d)).length;
+  const n = days.filter((d) => active.has(d)).length;
   return (
-    <Card title="Compteur de régularité" icon={<Flame size={16} />}>
-      <div className="row gap-12" style={{ alignItems: 'baseline' }}>
-        <span className="hero-number gradient-text">{streak}</span>
-        <span className="muted">jour{streak > 1 ? 's' : ''} actif{streak > 1 ? 's' : ''} d'affilée</span>
-      </div>
-      <div className="heatmap mt-16" style={{ gridTemplateRows: 'repeat(1, 14px)', gridAutoFlow: 'column', gap: 4 }} aria-label={`${count} jours actifs sur les 28 derniers`}>
-        {days.map((d) => <span key={d} className={`c ${active.has(d) ? 'h3' : ''}`} title={`${fmtShort(d)} : ${active.has(d) ? 'actif' : 'aucune action'}`} style={{ width: 'auto', minWidth: 6, height: 14 }} />)}
-      </div>
-      <p className="small muted mt-8">{count} jours actifs sur les 28 derniers. Un jour est actif dès qu'une tâche, une habitude, une saisie santé ou une page de journal est enregistrée.</p>
-    </Card>
+    <WidgetCard title="Régularité" icon={<Flame size={16} />} summary={`${count(streak, 'jour')} d'affilée`}>
+      {s && (
+        <>
+          <div className="figure">{streak}<small> {plural(streak, 'jour')} d'affilée</small></div>
+          <div className="days28" role="img" aria-label={`${count(n, 'jour actif', 'jours actifs')} sur les 28 derniers`}>
+            {days.map((d) => <i key={d} className={active.has(d) ? 'on' : ''} title={`${fmtShort(d)} : ${active.has(d) ? 'actif' : 'aucune saisie'}`} />)}
+          </div>
+          <p className="tiny muted">{count(n, 'jour actif', 'jours actifs')} sur les 28 derniers. Une tâche, une habitude, une saisie santé ou une page de journal suffit.</p>
+        </>
+      )}
+    </WidgetCard>
   );
 }
+
+/* ---------- Journal et coach ---------- */
 
 export function JournalWidget() {
   const today = useToday();
   const toast = useToast();
   const entry = useLiveQuery(() => db.journal.get(today), [today]);
   const [text, setText] = useState('');
-  const has = !!(entry?.content || entry?.wins);
+  const written = entry?.content || entry?.wins;
   return (
-    <Card title="Journal" icon={<NotebookPen size={16} />} actions={more(`/journal?date=${today}`, has ? 'Continuer' : 'Ouvrir')}>
-      {has && <p className="small muted" style={{ marginBottom: 10, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{entry!.content || entry!.wins}</p>}
-      <textarea className="textarea" style={{ minHeight: 70 }} placeholder={has ? 'Ajouter une pensée…' : 'Comment se passe votre journée ?'} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="row between mt-8">
-        <span className="tiny faint">{has ? 'Ajouté à l\'entrée du jour' : 'Crée l\'entrée du jour'}</span>
-        <button className="btn sm primary" disabled={!text.trim()} onClick={async () => {
+    <WidgetCard title="Journal" icon={<NotebookPen size={16} />} link={{ to: `/journal?date=${today}`, label: written ? 'Continuer' : 'Ouvrir' }} summary={written ? 'Page commencée' : 'Page vide'}>
+      <div className="quick-journal">
+        {written && <p className="small muted clamp-2">{written}</p>}
+        <textarea className="textarea" aria-label="Écrire dans le journal" placeholder={written ? 'Ajouter une pensée…' : 'Comment se passe votre journée ?'} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn sm" disabled={!text.trim()} onClick={async () => {
           const add = text.trim();
           setText('');
-          const content = entry?.content ? `${entry.content}\n\n${add}` : add;
-          await saveJournal(today, { content });
+          await saveJournal(today, { content: entry?.content ? `${entry.content}\n\n${add}` : add });
           toast('Ajouté au journal');
-        }}>Enregistrer</button>
+        }}>Ajouter à la page du jour</button>
       </div>
-    </Card>
+    </WidgetCard>
   );
 }
 
 export function CoachWidget() {
   const s = useSnapshot();
   const prefs = usePrefs();
-  if (!s || !prefs) return <Card title="Coach" icon={<Bot size={16} />} />;
-  const ins = insights(s, prefs);
+  const ins = s && prefs ? insights(s, prefs) : [];
   const top = ins[0];
   return (
-    <Card title="Coach" icon={<Bot size={16} />} actions={more('/coach', 'Ouvrir')}>
+    <WidgetCard title="Coach" icon={<Bot size={16} />} link={{ to: '/coach', label: ins.length > 1 ? `Les ${ins.length} conseils` : 'Ouvrir' }} summary={ins.length ? count(ins.length, 'conseil') : 'Rien à signaler'}>
       {top ? (
-        <div className="col gap-8">
+        <div className="coach-tip">
           <strong>{top.title}</strong>
           <p className="small muted">{top.detail}</p>
-          <p className="tiny faint row top gap-4"><Sparkles size={12} style={{ flex: 'none', marginTop: 2 }} />{top.basis}</p>
-          {ins.length > 1 && <span className="tiny faint">+ {ins.length - 1} autre{ins.length > 2 ? 's' : ''} recommandation{ins.length > 2 ? 's' : ''}</span>}
+          <p className="tiny basis">D'après vos données : {top.basis}</p>
         </div>
-      ) : <Empty title="Rien à signaler" >Vos données ne montrent aucun point d'attention pour l'instant.</Empty>}
-    </Card>
+      ) : s && <Empty title="Rien à signaler">Vos données ne montrent aucun point d'attention pour l'instant.</Empty>}
+    </WidgetCard>
   );
 }
-

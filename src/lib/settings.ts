@@ -4,18 +4,55 @@ import { db } from '../db/db';
 export type WidgetId =
   | 'progress' | 'tasks' | 'goals' | 'habits' | 'wellbeing' | 'week' | 'streak' | 'journal' | 'coach' | 'events';
 
-export const WIDGETS: { id: WidgetId; label: string; wide?: boolean }[] = [
-  { id: 'progress', label: 'Progression du jour' },
-  { id: 'tasks', label: 'Tâches à venir' },
-  { id: 'habits', label: 'Habitudes du jour' },
-  { id: 'goals', label: 'Objectifs prioritaires' },
-  { id: 'wellbeing', label: 'Sommeil et énergie' },
-  { id: 'week', label: 'Progression hebdomadaire', wide: true },
-  { id: 'streak', label: 'Compteur de régularité' },
-  { id: 'events', label: 'Événements importants' },
-  { id: 'journal', label: 'Journal' },
-  { id: 'coach', label: 'Coach' },
+/** Trois tailles de carte sur une grille de 12 colonnes : petite (4), moyenne (6), grande (8). */
+export type WidgetSize = 'S' | 'M' | 'L';
+
+/** « progress » est le bloc « Votre journée » : toujours en tête et en pleine largeur. */
+export const HERO: WidgetId = 'progress';
+
+export const WIDGETS: { id: WidgetId; label: string; size: WidgetSize }[] = [
+  { id: 'progress', label: 'Votre journée', size: 'L' },
+  { id: 'tasks', label: 'À faire aujourd\'hui', size: 'L' },
+  { id: 'habits', label: 'Habitudes du jour', size: 'S' },
+  { id: 'goals', label: 'Objectifs', size: 'M' },
+  { id: 'wellbeing', label: 'Sommeil et hydratation', size: 'M' },
+  { id: 'week', label: 'Votre semaine', size: 'L' },
+  { id: 'streak', label: 'Régularité', size: 'S' },
+  { id: 'events', label: 'Événements à venir', size: 'S' },
+  { id: 'journal', label: 'Journal', size: 'S' },
+  { id: 'coach', label: 'Coach', size: 'S' },
 ];
+
+const COLS: Record<WidgetSize, number> = { S: 4, M: 6, L: 8 };
+/** Tablette : deux cartes par rangée, les grandes seules sur la leur. */
+export const MID_COLS: Record<WidgetSize, number> = { S: 6, M: 6, L: 12 };
+
+/**
+ * Répartit les cartes en rangées pleines de 12 colonnes, dans l'ordre choisi, quels que soient
+ * l'ordre et les cartes masquées : la grille n'a jamais de trou. Renvoie la largeur de chaque carte.
+ */
+export function packWidgets(ids: WidgetId[], cols: Record<WidgetSize, number> = COLS): Record<string, number> {
+  const colsOf = (id: WidgetId) => cols[WIDGETS.find((w) => w.id === id)?.size ?? 'S'];
+  const out: Record<string, number> = {};
+  let row: WidgetId[] = [];
+  let used = 0;
+  const flush = () => {
+    if (!row.length) return;
+    // Rangée incomplète : ses cartes se partagent la place restante à parts égales.
+    const even = 12 / row.length;
+    for (const id of row) out[id] = used === 12 ? colsOf(id) : even;
+    row = [];
+    used = 0;
+  };
+  for (const id of ids) {
+    if (used + colsOf(id) > 12) flush();
+    row.push(id);
+    used += colsOf(id);
+    if (used === 12) flush();
+  }
+  flush();
+  return out;
+}
 
 export interface Prefs {
   name: string;

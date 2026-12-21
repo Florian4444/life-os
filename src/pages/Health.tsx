@@ -6,12 +6,15 @@ import type { AreaId } from '../db/schema';
 import { addTimeLog, deleteTimeLog, saveHealth } from '../db/repo';
 import { Page } from '../components/layout';
 import { BarChart, ChartCard, LineChart, SegBar } from '../components/charts';
-import { AreaSelect, Card, ENERGY, Empty, Field, MOODS, Rating, Seg, Stepper, useDebouncedSave } from '../components/ui';
+import { NumberField } from '../components/controls';
+import { ENERGY_LABELS, MOOD_LABELS, SLEEP_LABELS } from '../components/icons';
+import { AreaSelect, Card, Empty, Field, Rating, Seg, Stepper, useDebouncedSave } from '../components/ui';
 import { AREAS, areaColor, areaLabel } from '../lib/areas';
 import { durationLabel, fmt, fmtLong, fmtShort, lastDays, shiftKey } from '../lib/dates';
 import { useToday } from '../lib/hooks';
 import { usePrefs } from '../lib/settings';
 import { mean, timeByArea } from '../lib/stats';
+import { count } from '../lib/text';
 
 const num = (v: number | null | undefined, d = 1) => (v == null ? '–' : v.toLocaleString('fr-FR', { maximumFractionDigits: d }));
 
@@ -36,6 +39,7 @@ export default function Health() {
   const avgSleep = mean(inPeriod.map((h) => h!.sleepHours));
   const avgEnergy = mean(inPeriod.map((h) => h!.energy));
   const avgWater = mean(inPeriod.map((h) => h!.waterGlasses));
+  const hasAct = inPeriod.some((h) => h!.activityMinutes != null);
   const totalAct = inPeriod.reduce((a, h) => a + (h!.activityMinutes ?? 0), 0);
   const dayLogs = timeLogs.filter((l) => l.date === date);
   const dist = timeByArea(timeLogs, days[0], today);
@@ -61,13 +65,13 @@ export default function Health() {
                 <span className="tiny faint">objectif {prefs.goals.sleep} h</span>
               </div>
               <span className="small muted">Qualité</span>
-              <Rating small value={entry?.sleepQuality} icons={['😣', '😕', '😐', '🙂', '😴']} labels={['Très mauvaise', 'Mauvaise', 'Moyenne', 'Bonne', 'Excellente']} onChange={(sleepQuality) => set({ sleepQuality })} />
+              <Rating label="Qualité du sommeil" value={entry?.sleepQuality} labels={SLEEP_LABELS} onChange={(sleepQuality) => set({ sleepQuality })} />
             </div>
             <div className="col gap-12">
               <span className="row gap-8" style={{ fontWeight: 550 }}><Zap size={16} className="faint" />Énergie ressentie</span>
-              <Rating value={entry?.energy} icons={ENERGY} labels={['Épuisé', 'Fatigué', 'Correct', 'En forme', 'Plein d\'énergie']} onChange={(energy) => set({ energy })} />
+              <Rating kind="energy" label="Énergie ressentie" value={entry?.energy} labels={ENERGY_LABELS} onChange={(energy) => set({ energy })} />
               <span className="small muted">Humeur</span>
-              <Rating small value={entry?.mood} icons={MOODS} onChange={(mood) => set({ mood })} />
+              <Rating label="Humeur" value={entry?.mood} labels={MOOD_LABELS} onChange={(mood) => set({ mood })} />
             </div>
             <div className="col gap-12">
               <span className="row gap-8" style={{ fontWeight: 550 }}><Activity size={16} className="faint" />Activité physique</span>
@@ -81,13 +85,13 @@ export default function Health() {
               <span className="row gap-8" style={{ fontWeight: 550 }}><Droplets size={16} className="faint" />Hydratation</span>
               <div className="row wrap gap-4" role="group" aria-label="Verres d'eau">
                 {Array.from({ length: Math.max(prefs.goals.water, (entry?.waterGlasses ?? 0) + 1) }, (_, i) => (
-                  <button key={i} className="btn sm icon" style={{ width: 30, height: 34, background: i < (entry?.waterGlasses ?? 0) ? 'var(--series-4)' : undefined, borderColor: i < (entry?.waterGlasses ?? 0) ? 'transparent' : undefined, color: i < (entry?.waterGlasses ?? 0) ? '#fff' : 'var(--text-3)' }}
+                  <button key={i} className={`btn icon glass ${i < (entry?.waterGlasses ?? 0) ? 'on' : ''}`}
                     onClick={() => set({ waterGlasses: i + 1 === entry?.waterGlasses ? i : i + 1 })} aria-label={`${i + 1} verre${i ? 's' : ''}`}>
                     <Droplets size={14} />
                   </button>
                 ))}
               </div>
-              <span className="tiny faint">{entry?.waterGlasses ?? 0} verre(s) de 25 cl · objectif {prefs.goals.water}</span>
+              <span className="tiny faint">{entry?.waterGlasses == null ? 'Non renseigné' : `${count(entry.waterGlasses, 'verre')} de 25 cl`} · objectif {prefs.goals.water}</span>
             </div>
           </div>
           <textarea className="textarea mt-16" style={{ minHeight: 56 }} placeholder="Note (facultatif) : douleurs, stress, contexte…" value={noteValue}
@@ -99,7 +103,7 @@ export default function Health() {
           <div className="col gap-8">
             <div className="grid grid-2">
               <Field label="Domaine"><AreaSelect value={tl.area} onChange={(area) => setTl({ ...tl, area })} /></Field>
-              <Field label="Durée (min)"><input className="input" type="number" min={5} step={5} value={tl.minutes} onChange={(e) => setTl({ ...tl, minutes: Math.max(1, +e.target.value || 0) })} /></Field>
+              <Field label="Durée" group><NumberField label="Durée en minutes" unit="min" min={1} max={1440} step={5} value={tl.minutes} onChange={(v) => setTl({ ...tl, minutes: v ?? 1 })} /></Field>
             </div>
             <div className="row">
               <input className="input" placeholder="Activité (ex. Travail profond)" value={tl.label} onChange={(e) => setTl({ ...tl, label: e.target.value })} />
@@ -109,7 +113,7 @@ export default function Health() {
           <div className="list mt-16">
             {dayLogs.map((l) => (
               <div className="item" key={l.id}>
-                <span className="prio" style={{ background: areaColor(l.area) }} />
+                <span className="dot" style={{ background: areaColor(l.area) }} />
                 <span className="grow ellipsis">{l.label}</span>
                 <span className="small muted tabular">{durationLabel(l.minutes)}</span>
                 <button className="btn ghost sm icon" onClick={() => deleteTimeLog(l.id)} aria-label="Supprimer"><Trash2 size={14} /></button>
@@ -128,9 +132,9 @@ export default function Health() {
       {inPeriod.length ? (
         <>
           <div className="grid grid-4" style={{ marginBottom: 16 }}>
-            <div className="card stat"><span className="label">Sommeil moyen</span><span className="value">{num(avgSleep)} h</span><span className="hint">{inPeriod.filter((h) => h!.sleepHours != null).length} nuits saisies</span></div>
+            <div className="card stat"><span className="label">Sommeil moyen</span><span className="value">{num(avgSleep)} h</span><span className="hint">sur {count(inPeriod.filter((h) => h!.sleepHours != null).length, 'nuit saisie')}</span></div>
             <div className="card stat"><span className="label">Énergie moyenne</span><span className="value">{num(avgEnergy)}/5</span></div>
-            <div className="card stat"><span className="label">Activité totale</span><span className="value">{durationLabel(totalAct)}</span></div>
+            <div className="card stat"><span className="label">Activité totale</span><span className="value">{hasAct ? durationLabel(totalAct) : '–'}</span></div>
             <div className="card stat"><span className="label">Eau par jour</span><span className="value">{num(avgWater)}</span><span className="hint">verres en moyenne</span></div>
           </div>
           <div className="grid grid-2">

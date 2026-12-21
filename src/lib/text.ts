@@ -14,3 +14,11 @@ export function excerpt(text: string, q: string, len = 90): string {
   const s = text.slice(start, start + len).replace(/\s+/g, ' ').trim();
   return (start > 0 ? '…' : '') + s + (start + len < text.length ? '…' : '');
 }
+
+/** Accord français : « 0 jour », « 1 jour », « 2 jours ». Le pluriel irrégulier se passe en troisième argument. */
+export function plural(n: number, singular: string, pluralForm?: string): string {
+  return Math.abs(n) >= 2 ? pluralForm ?? singular.split(' ').map((w) => `${w}s`).join(' ') : singular;
+}
+
+/** Nombre et nom accordés : `count(2, 'tâche terminée')` donne « 2 tâches terminées ». */
+export const count = (n: number, singular: string, pluralForm?: string): string => `${n} ${plural(n, singular, pluralForm)}`;

@@ -5,8 +5,9 @@ import { useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { JournalEntry, Note } from '../db/schema';
 import { EMPTY_JOURNAL, deleteJournal, saveJournal, saveNote } from '../db/repo';
+import { FaceIcon, MOOD_LABELS } from '../components/icons';
 import { Page } from '../components/layout';
-import { Card, Empty, MOODS, Rating, Seg, Tabs, useConfirm, useDebouncedSave } from '../components/ui';
+import { Card, Empty, Rating, Seg, Tabs, useConfirm, useDebouncedSave } from '../components/ui';
 import { fmtLong, fmtShort, shiftKey } from '../lib/dates';
 import { keyOf } from '../lib/stats';
 import { useToday } from '../lib/hooks';
@@ -17,7 +18,7 @@ export default function Journal() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'notes' ? 'notes' : 'journal';
   return (
-    <Page title="Journal" sub="Votre espace d'écriture, privé et local">
+    <Page title="Journal" sub="Votre espace d'écriture, visible de vous seul" add={tab === 'notes' ? null : undefined}>
       <Tabs value={tab} onChange={(t) => setParams(t === 'notes' ? { tab: 'notes' } : {})} options={[{ id: 'journal', label: 'Journal quotidien' }, { id: 'notes', label: 'Notes et idées' }]} />
       {tab === 'journal' ? <Daily /> : <Notes />}
     </Page>
@@ -81,7 +82,7 @@ function Daily() {
         {form && (
           <div className="col gap-16">
             <div className="row wrap gap-24">
-              <div className="col gap-4"><span className="small muted">Humeur</span><Rating small value={form.mood} icons={MOODS} onChange={(mood) => update({ mood })} /></div>
+              <div className="col gap-4"><span className="small muted">Humeur</span><Rating label="Humeur" value={form.mood} onChange={(mood) => update({ mood })} /></div>
               <div className="col gap-4"><span className="small muted">Note de la journée</span>
                 <Seg value={form.rating ?? 0} onChange={(r) => update({ rating: r || null })} options={[0, 1, 2, 3, 4, 5].map((n) => ({ id: n, label: n ? `${n}` : '–' }))} />
               </div>
@@ -114,7 +115,7 @@ function Daily() {
             const text = j.content || j.wins || j.lessons;
             return (
               <button key={j.date} className="item" onClick={() => setDate(j.date)} style={{ background: j.date === date ? 'var(--accent-soft)' : 'none', border: 0, width: '100%', textAlign: 'left', display: 'block' }}>
-                <div className="row between"><strong className="small">{fmtLong(j.date)}</strong>{j.mood && <span>{MOODS[j.mood - 1]}</span>}</div>
+                <div className="row between"><strong className="small">{fmtLong(j.date)}</strong>{j.mood && <span className="muted" title={`Humeur : ${MOOD_LABELS[j.mood - 1].toLowerCase()}`}><FaceIcon level={j.mood} size={17} /></span>}</div>
                 <div className="tiny faint ellipsis">{q ? excerpt([j.content, j.wins, j.lessons, j.gratitude].join(' '), q) : text}</div>
               </button>
             );
@@ -161,7 +162,7 @@ function Notes() {
           {list.map((n) => (
             <div className="card col gap-8" key={n.id} style={{ cursor: 'pointer' }} onClick={() => setEdit(n)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setEdit(n); }}>
               <div className="row between">
-                <span className="chip">{n.kind === 'idea' ? '💡 Idée' : '📝 Note'}</span>
+                <span className="chip">{n.kind === 'idea' ? <><Lightbulb size={12} />Idée</> : <><NotebookPen size={12} />Note</>}</span>
                 <button className="btn ghost sm icon" onClick={(e) => { e.stopPropagation(); saveNote({ kind: n.kind, pinned: !n.pinned }, n.id); }} aria-label={n.pinned ? 'Désépingler' : 'Épingler'}>
                   {n.pinned ? <Pin size={14} style={{ color: 'var(--accent)' }} /> : <PinOff size={14} className="faint" />}
                 </button>

@@ -1,7 +1,8 @@
 import type { DayKey, Task } from '../db/schema';
 import type { Prefs } from './settings';
-import { fmtLong, lastDays, shiftKey, todayKey, weekStart, range, isoDay } from './dates';
+import { fmt, lastDays, shiftKey, todayKey, weekStart, range, isoDay } from './dates';
 import { goalProgress } from './goals';
+import { count } from './text';
 import {
   type Snapshot, activeDays, dayScores, habitRanking, mean,
 } from './stats';
@@ -35,8 +36,8 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
   if (cov.active < 3) {
     out.push({
       id: 'coverage', tone: 'info', title: 'Pas encore assez de données pour une analyse fiable',
-      detail: "Je n'analyse que ce que vous enregistrez ici. Cochez vos habitudes, terminez des tâches et renseignez sommeil et énergie quelques jours : les recommandations apparaîtront d'elles-mêmes.",
-      basis: `${cov.active} jour(s) avec des données sur les 14 derniers.`,
+      detail: "Je n'analyse que ce que vous enregistrez ici. Cochez vos habitudes, terminez des tâches et renseignez sommeil et énergie quelques jours : les conseils apparaîtront d'eux-mêmes.",
+      basis: `${count(cov.active, 'jour')} avec des données sur les 14 derniers.`,
       action: { label: 'Saisir ma journée', to: '/health' },
     });
   }
@@ -164,7 +165,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
     out.push({
       id: `goal-risk-${g.id}`, tone: 'attention', title: `« ${g.title} » arrive à échéance`,
       detail: 'Bloquez un créneau dédié cette semaine, ou décalez l\'échéance honnêtement : les deux valent mieux qu\'un objectif subi.',
-      basis: `Échéance le ${fmtLong(g.targetDate!)}, avancement ${goalProgress(g)} %.`,
+      basis: `Échéance le ${fmt(g.targetDate!, 'd MMMM yyyy')}, avancement ${goalProgress(g)} %.`,
       action: { label: 'Voir l\'objectif', to: '/goals' },
     });
   }
@@ -195,7 +196,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
     out.push({
       id: 'journal', tone: 'info', title: 'Prenez 3 minutes pour votre bilan du soir',
       detail: 'Trois lignes suffisent : une réussite, un apprentissage, une priorité pour demain.',
-      basis: `${j7} entrée(s) de journal ces 7 derniers jours.`,
+      basis: `${j7 ? count(j7, 'page') : 'Aucune page'} de journal ces 7 derniers jours.`,
       action: { label: 'Ouvrir le journal', to: '/journal' },
     });
   }
@@ -223,7 +224,7 @@ export function weekSnapshot(s: Snapshot, week: DayKey, today: DayKey = todayKey
     habitsDone: hd,
     sleep: mean(health.map((h) => h.sleepHours)),
     energy: mean(health.map((h) => h.energy)),
-    activity: health.reduce((a, h) => a + (h.activityMinutes ?? 0), 0),
+    activity: health.some((h) => h.activityMinutes != null) ? health.reduce((a, h) => a + (h.activityMinutes ?? 0), 0) : null,
     goalsDone,
     steps,
     journal: s.journal.filter((j) => days.includes(j.date) && (j.content || j.wins)).length,

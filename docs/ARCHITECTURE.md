@@ -29,7 +29,8 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Stockage persistant** demandé au navigateur (`navigator.storage.persist()`), pour qu'il n'efface pas la base en cas de manque d'espace.
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
-- **Tests** : 16 tests unitaires sur la logique (séries, taux, planification, sauvegarde, coach) et un parcours de bout en bout dans Chromium.
+- **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
+- **Tests** : 25 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -57,6 +58,8 @@ life-os/
 │   │   ├── security.ts         code PBKDF2, stockage persistant
 │   │   └── settings.ts         préférences et widgets
 │   ├── components/             design system, graphiques, éditeurs, mise en page
+│   │   ├── controls.tsx        liste, date, heure, nombre, curseur, interrupteur (clavier compris)
+│   │   └── icons.tsx           icônes d'humeur, d'énergie, de priorité ; emoji d'habitude → icône (la base garde l'emoji)
 │   ├── widgets/                widgets du tableau de bord
 │   └── pages/                  un fichier par module
 └── tests/                      tests unitaires (Vitest + IndexedDB simulée)
@@ -86,7 +89,7 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 
 | Page | Contenu | Interactions clés |
 |---|---|---|
-| **Tableau de bord** | salutation et date, progression du jour (anneau), tâches à venir, habitudes du jour, objectifs prioritaires, sommeil/eau/énergie, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : glisser-déposer des widgets, masquer/afficher, enregistré automatiquement |
+| **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/eau/énergie, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
 | **Aujourd'hui** | progression, liste « À faire », planning horaire, suggestions, tâches à planifier | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, navigation de jour en jour, **organisation automatique** dans les créneaux libres, report des retards |
 | **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal | sélection d'un jour → détail, ajout, accès au planning et au journal |
 | **Objectifs** | statistiques, filtres horizon / perso-pro / statut, cartes avec étapes, réalisations et historique | étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |

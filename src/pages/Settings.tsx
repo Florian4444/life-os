@@ -4,9 +4,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../db/db';
-import { download, exportAll, importAll, toCSV, validateBackup, wipeAll } from '../db/backup';
+import { backupStatus, download, importAll, saveBackupFile, toCSV, validateBackup, wipeAll } from '../db/backup';
 import { loadDemo } from '../db/demo';
 import { log } from '../db/repo';
+import { Switch, TimePicker } from '../components/controls';
 import { Page } from '../components/layout';
 import { Card, Field, Modal, Seg, Stepper, useConfirm, useToast } from '../components/ui';
 import { fmtDateTime, todayKey } from '../lib/dates';
@@ -29,9 +30,7 @@ export default function SettingsPage() {
   if (!prefs) return null;
 
   const exportJSON = async () => {
-    const b = await exportAll();
-    download(`life-os-sauvegarde-${todayKey()}.json`, JSON.stringify(b, null, 2));
-    await setPrefs({ lastBackupAt: Date.now() });
+    await saveBackupFile();
     toast('Sauvegarde téléchargée');
   };
   const exportCSV = async (table: 'tasks' | 'habitLogs' | 'health' | 'journal' | 'timeLogs') => {
@@ -61,7 +60,7 @@ export default function SettingsPage() {
       toast(e instanceof Error ? e.message : 'Fichier invalide');
     }
   };
-  const backupAge = prefs.lastBackupAt ? Math.floor((Date.now() - prefs.lastBackupAt) / 86400000) : null;
+  const backup = backupStatus(prefs.lastBackupAt);
 
   return (
     <Page title="Réglages" sub="Profil, apparence, rappels, sécurité et données">
@@ -73,16 +72,16 @@ export default function SettingsPage() {
         <Card title="Apparence" icon={<Palette size={16} />}>
           <Seg value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[{ id: 'dark', label: 'Sombre' }, { id: 'light', label: <span className="row gap-4"><Sun size={14} />Clair</span> }]} />
           <div className="row between mt-16">
-            <span className="small muted">Ordre et affichage des widgets du tableau de bord</span>
+            <span className="small muted">Ordre et choix des cartes du tableau de bord</span>
             <Link to="/" className="btn sm"><LayoutGrid size={14} />Personnaliser</Link>
           </div>
-          <p className="tiny faint mt-8">{prefs.widgets.filter((w) => w.visible).length} widgets affichés sur {WIDGETS.length}.</p>
+          <p className="tiny faint mt-8">{prefs.widgets.filter((w) => w.visible).length} cartes affichées sur {WIDGETS.length}.</p>
         </Card>
 
         <Card title="Journée et objectifs santé">
           <div className="grid grid-2">
-            <Field label="Début de journée"><input className="input" type="time" value={prefs.dayStart} onChange={(e) => e.target.value && setPrefs({ dayStart: e.target.value })} /></Field>
-            <Field label="Fin de journée"><input className="input" type="time" value={prefs.dayEnd} onChange={(e) => e.target.value && setPrefs({ dayEnd: e.target.value })} /></Field>
+            <Field label="Début de journée"><TimePicker label="Début de journée" value={prefs.dayStart} onChange={(dayStart) => dayStart && setPrefs({ dayStart })} /></Field>
+            <Field label="Fin de journée"><TimePicker label="Fin de journée" value={prefs.dayEnd} onChange={(dayEnd) => dayEnd && setPrefs({ dayEnd })} /></Field>
           </div>
           <div className="col gap-12 mt-16">
             <div className="row between"><span className="small">Sommeil visé</span><Stepper value={prefs.goals.sleep} step={0.5} min={4} max={12} format={(v) => `${String(v).replace('.', ',')} h`} onChange={(sleep) => setPrefs({ goals: { ...prefs.goals, sleep } })} /></div>
@@ -94,25 +93,22 @@ export default function SettingsPage() {
         <Card title="Notifications" icon={<Bell size={16} />}>
           {perm === 'unsupported' ? <p className="small muted">Ce navigateur ne prend pas en charge les notifications.</p> : (
             <div className="col gap-12">
-              <label className="row between">
-                <span>Activer les rappels</span>
-                <input type="checkbox" checked={prefs.notifications.enabled} onChange={async (e) => {
-                  if (e.target.checked && perm !== 'granted') {
-                    const p = await askPermission();
-                    setPerm(p);
-                    if (p !== 'granted') { toast('Autorisation refusée par le navigateur'); return; }
-                  }
-                  setPrefs({ notifications: { ...prefs.notifications, enabled: e.target.checked } });
-                }} />
-              </label>
+              <Switch on={prefs.notifications.enabled} onChange={async (enabled) => {
+                if (enabled && perm !== 'granted') {
+                  const p = await askPermission();
+                  setPerm(p);
+                  if (p !== 'granted') { toast('Autorisation refusée par le navigateur'); return; }
+                }
+                setPrefs({ notifications: { ...prefs.notifications, enabled } });
+              }}>Activer les rappels</Switch>
               {perm === 'denied' && <p className="tiny" style={{ color: 'var(--critical)' }}>Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du navigateur.</p>}
               <div className="grid grid-2">
-                <Field label="Planifier ma journée"><input className="input" type="time" value={prefs.notifications.planning ?? ''} onChange={(e) => setPrefs({ notifications: { ...prefs.notifications, planning: e.target.value || null } })} /></Field>
-                <Field label="Bilan du soir"><input className="input" type="time" value={prefs.notifications.journal ?? ''} onChange={(e) => setPrefs({ notifications: { ...prefs.notifications, journal: e.target.value || null } })} /></Field>
+                <Field label="Planifier ma journée"><TimePicker label="Planifier ma journée" clearable value={prefs.notifications.planning} onChange={(planning) => setPrefs({ notifications: { ...prefs.notifications, planning } })} /></Field>
+                <Field label="Bilan du soir"><TimePicker label="Bilan du soir" clearable value={prefs.notifications.journal} onChange={(journal) => setPrefs({ notifications: { ...prefs.notifications, journal } })} /></Field>
               </div>
-              <label className="row between small"><span>Rappels des habitudes (heure définie sur chaque habitude)</span><input type="checkbox" checked={prefs.notifications.habits} onChange={(e) => setPrefs({ notifications: { ...prefs.notifications, habits: e.target.checked } })} /></label>
-              <label className="row between small"><span>Rappels des tâches et événements</span><input type="checkbox" checked={prefs.notifications.tasks} onChange={(e) => setPrefs({ notifications: { ...prefs.notifications, tasks: e.target.checked } })} /></label>
-              <p className="tiny faint">Les rappels sont émis tant que Life OS est ouvert (onglet ou application installée). Rien ne transite par un serveur.</p>
+              <Switch on={prefs.notifications.habits} onChange={(habits) => setPrefs({ notifications: { ...prefs.notifications, habits } })} hint="À l'heure choisie sur chaque habitude">Habitudes</Switch>
+              <Switch on={prefs.notifications.tasks} onChange={(tasks) => setPrefs({ notifications: { ...prefs.notifications, tasks } })}>Tâches et événements</Switch>
+              <p className="tiny faint">Les rappels s'affichent tant que Life OS est ouvert, dans un onglet ou comme application installée.</p>
             </div>
           )}
         </Card>
@@ -131,21 +127,21 @@ export default function SettingsPage() {
               </div>
             )}
             <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-              <li>Données stockées uniquement dans ce navigateur (IndexedDB), jamais envoyées.</li>
-              <li>Code chiffré par dérivation PBKDF2-SHA-256 (210 000 itérations), jamais stocké en clair.</li>
-              <li>Le code protège l'accès à l'interface ; il ne chiffre pas la base. Le chiffrement des données au repos est prévu en phase 2.</li>
-              <li>Aucun traceur, aucune police ni script tiers.</li>
+              <li>Vos données restent dans ce navigateur et ne sont jamais envoyées ailleurs.</li>
+              <li>Votre code n'est jamais enregistré en clair.</li>
+              <li>Le code protège l'accès à l'écran, mais ne chiffre pas les données : une personne qui utilise votre session d'ordinateur pourrait les retrouver.</li>
+              <li>Aucun suivi, aucun service extérieur.</li>
             </ul>
           </div>
         </Card>
 
         <Card title="Stockage" icon={<HardDrive size={16} />}>
           <div className="col gap-8 small">
-            <div className="row between"><span>Stockage persistant</span>
+            <div className="row between"><span>Protection contre l'effacement automatique</span>
               {storage?.persisted ? <span className="chip good">Activé</span>
-                : <button className="btn sm" onClick={async () => { const r = await requestPersistence(); setStorage(await storageInfo()); toast(r ? 'Stockage persistant activé' : 'Le navigateur a refusé (installez l\'application ou ajoutez-la en favori)'); }}>Demander</button>}
+                : <button className="btn sm" onClick={async () => { const r = await requestPersistence(); setStorage(await storageInfo()); toast(r ? 'Protection activée' : 'Le navigateur a refusé : installez l\'application ou ajoutez-la à vos favoris'); }}>Activer</button>}
             </div>
-            <span className="muted">Le stockage persistant empêche le navigateur d'effacer vos données en cas de manque d'espace.</span>
+            <span className="muted">Évite que le navigateur supprime vos données s'il manque de place.</span>
             {storage?.usage != null && <span className="faint">Espace utilisé : {(storage.usage / 1024 / 1024).toFixed(1).replace('.', ',')} Mo</span>}
           </div>
         </Card>
@@ -156,19 +152,19 @@ export default function SettingsPage() {
           <div className="grid grid-2 gap-24">
             <div className="col gap-12">
               <strong>Sauvegarde complète</strong>
-              <p className="small muted">Un fichier JSON contenant tout : tâches, objectifs, habitudes, santé, journal, notes, réglages et historique. Gardez-en une copie hors de ce navigateur.</p>
-              <p className={`tiny ${backupAge === null || backupAge > 7 ? '' : 'faint'}`} style={backupAge === null || backupAge > 7 ? { color: 'var(--warning)' } : undefined}>
-                {prefs.lastBackupAt ? `Dernière sauvegarde : ${fmtDateTime(prefs.lastBackupAt)}${backupAge! > 7 ? ' (plus d\'une semaine)' : ''}` : 'Aucune sauvegarde pour l\'instant.'}
+              <p className="small muted">Un fichier qui contient tout : tâches, objectifs, habitudes, santé, journal, notes, réglages et historique. Gardez-en une copie ailleurs que sur cet appareil.</p>
+              <p className={`small ${backup.due ? 'warn' : 'muted'}`}>
+                {prefs.lastBackupAt ? `Dernière sauvegarde : ${fmtDateTime(prefs.lastBackupAt)}${backup.due ? ' (plus d\'une semaine)' : ''}` : 'Aucune sauvegarde pour l\'instant.'}
               </p>
               <div className="row wrap gap-8">
-                <button className="btn primary" onClick={exportJSON}><Download size={15} />Exporter (JSON)</button>
+                <button className="btn primary" onClick={exportJSON}><Download size={15} />Sauvegarder</button>
                 <button className="btn" onClick={() => fileRef.current?.click()}><Upload size={15} />Restaurer…</button>
                 <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
               </div>
             </div>
             <div className="col gap-12">
-              <strong>Export tableur (CSV)</strong>
-              <p className="small muted">Pour analyser vos données dans Excel, Numbers ou Google Sheets (séparateur point-virgule).</p>
+              <strong>Export pour tableur</strong>
+              <p className="small muted">Pour retrouver vos données dans Excel, Numbers ou Google Sheets.</p>
               <div className="row wrap gap-8">
                 <button className="btn sm" onClick={() => exportCSV('tasks')}>Tâches</button>
                 <button className="btn sm" onClick={() => exportCSV('habitLogs')}>Habitudes</button>
@@ -219,7 +215,7 @@ function PinSetup({ onClose, onSave }: { onClose: () => void; onSave: (pin: stri
       <button className="btn ghost" onClick={onClose}>Annuler</button>
       <button className="btn primary" disabled={!valid} onClick={() => onSave(a)}>Activer</button>
     </>}>
-      <p className="small muted">4 à 8 chiffres. En cas d'oubli, seule une restauration depuis une sauvegarde (après réinitialisation du navigateur) permet de récupérer vos données : exportez-les d'abord.</p>
+      <p className="small muted">4 à 8 chiffres. En cas d'oubli, seule une restauration depuis une sauvegarde permet de récupérer vos données : exportez-les d'abord.</p>
       <Field label="Code"><input className="input" type="password" inputMode="numeric" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, '').slice(0, 8))} /></Field>
       <Field label="Confirmer le code"><input className="input" type="password" inputMode="numeric" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value.replace(/\D/g, '').slice(0, 8))} /></Field>
       {b && a !== b && <span className="tiny" style={{ color: 'var(--critical)' }}>Les codes ne correspondent pas.</span>}

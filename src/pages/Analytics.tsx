@@ -2,13 +2,15 @@ import { BarChart3 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Page } from '../components/layout';
 import { BarChart, ChartCard, HBars, LineChart, SegBar } from '../components/charts';
+import { HabitIcon } from '../components/icons';
 import { Empty, Seg } from '../components/ui';
 import { AREAS, areaColor, areaLabel } from '../lib/areas';
 import { durationLabel, fmt, fmtLong, fmtShort, lastDays, shiftKey } from '../lib/dates';
 import { useSnapshot, useToday } from '../lib/hooks';
 import {
-  activeDays, dayScores, goalStats, habitRanking, keyOf, mean, progressByArea, regularityStreak, timeByArea, weeklyScores,
+  activeDays, dayScores, goalRateDisplay, goalStats, habitRanking, mean, progressByArea, regularityStreak, timeByArea, weeklyScores,
 } from '../lib/stats';
+import { count } from '../lib/text';
 
 const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
 
@@ -35,7 +37,6 @@ export default function Analytics() {
       const total = ms.reduce((a, x) => a + x.tasksTotal + x.habitsDue, 0);
       months.push({ key: m, score: total ? done / total : null });
     }
-    const completedGoals = s.goals.filter((g) => g.completedAt && keyOf(g.completedAt) >= from).length;
     return {
       days, scores,
       streak: regularityStreak(active, today),
@@ -43,7 +44,7 @@ export default function Analytics() {
       taskRate: tasks.length ? tasks.filter((t) => t.done).length / tasks.length : null,
       tasksDone: tasks.filter((t) => t.done).length, tasksTotal: tasks.length,
       habitRate: habitsDue ? habitsDone / habitsDue : null,
-      goals: goalStats(s.goals, today), completedGoals,
+      goals: goalStats(s.goals, today),
       ranking: habitRanking(s, period, today),
       weeks: weeklyScores(s, 12, today),
       months,
@@ -58,17 +59,17 @@ export default function Analytics() {
 
   return (
     <Page title="Statistiques" sub={`Du ${fmtShort(data.days[0])} au ${fmtShort(today)}`}
-      actions={<Seg value={period} onChange={setPeriod} label="Période" options={[{ id: 7, label: '7 j' }, { id: 30, label: '30 j' }, { id: 90, label: '90 j' }]} />}>
+      toolbar={<Seg value={period} onChange={setPeriod} label="Période" options={[{ id: 7, label: '7 j' }, { id: 30, label: '30 j' }, { id: 90, label: '90 j' }]} />}>
       {!hasData && (
         <div className="card" style={{ marginBottom: 16 }}>
           <Empty icon={<BarChart3 size={20} />} title="Pas encore de données sur cette période">Les statistiques se construisent à partir de ce que vous enregistrez : tâches terminées, habitudes cochées, saisies santé et journal.</Empty>
         </div>
       )}
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
-        <div className="card stat"><span className="label">Régularité</span><span className="value">{data.streak} j</span><span className="hint">{data.activeCount} jours actifs sur {period}</span></div>
+        <div className="card stat"><span className="label">Régularité</span><span className="value">{data.streak} j</span><span className="hint">{count(data.activeCount, 'jour actif', 'jours actifs')} sur {period}</span></div>
         <div className="card stat"><span className="label">Tâches réalisées</span><span className="value">{pct(data.taskRate)}</span><span className="hint">{data.tasksDone} sur {data.tasksTotal} prévues</span></div>
         <div className="card stat"><span className="label">Habitudes tenues</span><span className="value">{pct(data.habitRate)}</span><span className="hint">des occurrences prévues</span></div>
-        <div className="card stat"><span className="label">Objectifs</span><span className="value">{pct(data.goals.rate)}</span><span className="hint">{data.completedGoals} atteint(s) sur la période · {data.goals.active} actif(s)</span></div>
+        <div className="card stat"><span className="label">Objectifs atteints</span><span className="value">{goalRateDisplay(data.goals).value}</span><span className="hint">{goalRateDisplay(data.goals).hint}</span></div>
       </div>
 
       <div className="grid grid-2">
@@ -87,7 +88,7 @@ export default function Analytics() {
         </ChartCard>
         <ChartCard title="Habitudes les plus suivies" subtitle="Réalisé / attendu sur la période"
           table={{ head: ['Habitude', 'Réalisé', 'Attendu', 'Taux'], rows: data.ranking.map((r) => [r.habit.name, r.done, r.expected, pct(r.rate)]) }}>
-          {data.ranking.length ? <HBars rows={data.ranking.slice(0, 8).map((r) => ({ label: `${r.habit.icon} ${r.habit.name}`, value: r.rate, color: areaColor(r.habit.area) }))} />
+          {data.ranking.length ? <HBars rows={data.ranking.slice(0, 8).map((r) => ({ label: <span className="row gap-8"><HabitIcon icon={r.habit.icon} size={15} /><span className="ellipsis">{r.habit.name}</span></span>, value: r.rate, color: areaColor(r.habit.area) }))} />
             : <p className="small muted">Aucune habitude active.</p>}
         </ChartCard>
         <ChartCard title="Progrès par domaine de vie" subtitle="Moyenne des taux disponibles : tâches, habitudes, objectifs"

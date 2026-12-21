@@ -1,5 +1,5 @@
 // Service worker : réseau d'abord pour la page (mises à jour immédiates), cache d'abord pour les fichiers versionnés.
-const CACHE = 'life-os-v1';
+const CACHE = 'life-os-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest'])));
