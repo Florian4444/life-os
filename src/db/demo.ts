@@ -115,7 +115,11 @@ export async function loadDemo(): Promise<void> {
     }
   }
 
-  await db.transaction('rw', [db.habits, db.habitLogs, db.health, db.goals, db.tasks, db.journal, db.timeLogs, db.books, db.learnings, db.skills, db.notes], async () => {
+  await db.transaction('rw', [db.habits, db.habitLogs, db.health, db.goals, db.tasks, db.journal, db.timeLogs, db.books, db.learnings, db.skills, db.notes, db.settings], async () => {
+    // Jamais par-dessus des pays déjà cochés.
+    if (!(await db.settings.get('travel'))) {
+      await db.settings.add({ key: 'travel', value: { visited: Object.fromEntries('FR ES IT PT BE GB DE GR MA TN SN JP TH US CA GP'.split(' ').map((c, i) => [c, t0 + i])) } });
+    }
     await db.habits.bulkAdd(habits);
     await db.habitLogs.bulkAdd(logs);
     await db.health.bulkAdd(health);

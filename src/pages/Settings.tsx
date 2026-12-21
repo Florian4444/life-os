@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { db } from '../db/db';
 import { backupStatus, download, importAll, saveBackupFile, toCSV, validateBackup, wipeAll } from '../db/backup';
 import { loadDemo } from '../db/demo';
-import { log } from '../db/repo';
+import { getVisited, log } from '../db/repo';
 import { Switch, TimePicker } from '../components/controls';
 import { Page } from '../components/layout';
 import { Card, Field, Modal, Seg, Stepper, useConfirm, useToast } from '../components/ui';
@@ -151,7 +151,7 @@ export default function SettingsPage() {
           <div className="grid grid-2 gap-24">
             <div className="col gap-12">
               <h3 className="sub-head">Sauvegarde complète</h3>
-              <p className="small muted">Un fichier qui contient tout : tâches, objectifs, habitudes, santé, journal, notes, réglages et historique. Gardez-en une copie ailleurs que sur cet appareil.</p>
+              <p className="small muted">Un fichier qui contient tout : tâches, objectifs, habitudes, santé, journal, notes, pays visités, réglages et historique. Gardez-en une copie ailleurs que sur cet appareil.</p>
               <p className={`small ${backup.due ? 'warn' : 'muted'}`}>
                 {prefs.lastBackupAt ? `Dernière sauvegarde : ${fmtDateTime(prefs.lastBackupAt)}${backup.due ? ' (plus d\'une semaine)' : ''}` : 'Aucune sauvegarde pour l\'instant.'}
               </p>
@@ -178,7 +178,7 @@ export default function SettingsPage() {
               <button className="btn" onClick={async () => { await wipeAll(true); await setPrefs({ demo: false }); await log({ entity: 'data', action: 'reset', label: 'Données d\'exemple effacées' }); toast('Données d\'exemple effacées : à vous de jouer'); }}>Effacer les données d'exemple</button>
             ) : (
               <button className="btn" onClick={async () => {
-                if ((await db.tasks.count()) + (await db.habits.count()) + (await db.goals.count()) > 0) { toast('L\'exemple ne se charge que si tout est vide : vos données ne seront pas mélangées.'); return; }
+                if ((await db.tasks.count()) + (await db.habits.count()) + (await db.goals.count()) + Object.keys(await getVisited()).length > 0) { toast('L\'exemple ne se charge que si tout est vide : vos données ne seront pas mélangées.'); return; }
                 await loadDemo(); await setPrefs({ demo: true }); toast('Données d\'exemple chargées');
               }}>Charger des données d'exemple</button>
             )}

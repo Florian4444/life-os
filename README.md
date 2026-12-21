@@ -4,7 +4,7 @@ Tableau de bord personnel pour piloter ses journées, ses objectifs, ses habitud
 Sombre par défaut, responsive, installable, et **local-first** : vos données restent sur votre appareil.
 
 Modules : Tableau de bord personnalisable · Aujourd'hui · Calendrier · Objectifs · Habitudes · Santé & énergie ·
-Développement personnel · Journal · Statistiques · Coach · Historique · Réglages.
+Développement personnel · Journal · Voyages · Statistiques · Coach · Historique · Réglages.
 
 **En ligne : https://florian4444.github.io/life-os/** (chaque envoi sur `main` est vérifié puis publié automatiquement).
 

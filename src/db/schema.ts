@@ -175,7 +175,7 @@ export interface WeeklyReview {
 export interface HistoryEvent {
   id?: number;
   at: number;
-  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'data';
+  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'country' | 'data';
   entityId?: string;
   action: 'create' | 'update' | 'complete' | 'reopen' | 'delete' | 'import' | 'reset';
   label: string;

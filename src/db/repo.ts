@@ -14,6 +14,27 @@ export async function log(e: Omit<HistoryEvent, 'id' | 'at'>): Promise<void> {
   await db.history.add({ ...e, at: now() });
 }
 
+/* ---------- Pays visités ---------- */
+
+// Une seule ligne de la table des réglages : code du pays → date de l'ajout. Elle suit donc les sauvegardes sans changer la base.
+export const TRAVEL_KEY = 'travel';
+export type Visited = Record<string, number>;
+
+export async function getVisited(): Promise<Visited> {
+  const v = (await db.settings.get(TRAVEL_KEY))?.value as { visited?: Visited } | undefined;
+  return v?.visited ?? {};
+}
+
+export async function setVisited(country: { code: string; name: string }, on: boolean): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    const visited = { ...(await getVisited()) };
+    if (country.code in visited === on) return;
+    if (on) visited[country.code] = now(); else delete visited[country.code];
+    await db.settings.put({ key: TRAVEL_KEY, value: { visited } });
+    await log({ entity: 'country', entityId: country.code, action: on ? 'create' : 'delete', label: country.name });
+  });
+}
+
 /* ---------- Tâches et événements ---------- */
 
 export async function createTask(p: Partial<Task> & { title: string }): Promise<string> {

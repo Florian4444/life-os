@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
+  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, Earth, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
   NotebookPen, Plus, Search, Settings, Sun, Target, Zap,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -25,6 +25,7 @@ export const NAV: { to: string; label: string; short?: string; icon: typeof Sear
   { to: '/health', label: 'Santé & énergie', short: 'Santé', icon: HeartPulse },
   { to: '/growth', label: 'Développement', icon: BookOpen },
   { to: '/journal', label: 'Journal', icon: NotebookPen },
+  { to: '/travel', label: 'Voyages', icon: Earth },
   { to: '/analytics', label: 'Statistiques', icon: BarChart3 },
   { to: '/coach', label: 'Coach', icon: Bot },
 ];
@@ -141,6 +142,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { label: 'Nouvelle habitude', icon: Flame, run: () => open({ kind: 'habit' }) },
     { label: 'Écrire dans le journal', icon: NotebookPen, run: () => nav('/journal') },
     { label: 'Saisir sommeil et énergie', icon: Zap, run: () => nav('/health') },
+    { label: 'Marquer un pays visité', icon: Earth, run: () => nav('/travel') },
     ...NAV.map((n) => ({ label: `Aller à : ${n.label}`, icon: n.icon, run: () => nav(n.to) })),
   ], [nav, open]);
 
