@@ -1,16 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Lightbulb, NotebookPen, Pin, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Check, LineChart, Lightbulb, NotebookPen, Pin, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { JournalEntry, Note } from '../db/schema';
-import { EMPTY_JOURNAL, deleteJournal, saveJournal, saveNote } from '../db/repo';
+import { EMPTY_JOURNAL, deleteJournal, saveJournal, saveMood, saveNote } from '../db/repo';
 import { DayNav } from '../components/controls';
 import { FaceIcon, MOOD_LABELS } from '../components/icons';
 import { Page } from '../components/layout';
 import { Card, Empty, Rating, SearchField, Seg, Tabs, useConfirm, useDebouncedSave } from '../components/ui';
 import { cap, fmt, fmtShort } from '../lib/dates';
 import { journalStarters, journalText, withStarter } from '../lib/journal';
+import { dayMood } from '../lib/mood';
 import { keyOf } from '../lib/stats';
 import { useIsMobile, useNow, useToday } from '../lib/hooks';
 import { count, excerpt, matches } from '../lib/text';
@@ -48,7 +49,10 @@ const PROMPTS: { k: 'wins' | 'lessons' | 'gratitude' | 'tomorrow'; label: string
 ];
 
 function Daily({ date, today, setDate }: { date: string; today: string; setDate: (d: string) => void }) {
-  const loaded = useLiveQuery(async () => ({ date, entry: (await db.journal.get(date)) ?? null }), [date]);
+  const loaded = useLiveQuery(async () => {
+    const [entry, health] = await Promise.all([db.journal.get(date), db.health.get(date)]);
+    return { date, entry: entry ?? null, mood: dayMood(health, entry) };
+  }, [date]);
   const entry = loaded?.date === date ? loaded.entry : undefined;
   const [form, setForm] = useState<JournalEntry | null>(null);
   const [saved, setSaved] = useState(true);
@@ -60,7 +64,8 @@ function Daily({ date, today, setDate }: { date: string; today: string; setDate:
     if (ready) { setForm(entry ?? EMPTY_JOURNAL(date)); setSaved(true); } else setForm(null);
   }, [date, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const persist = useDebouncedSave(async (f: JournalEntry) => {
-    const { date: d, updatedAt: _u, ...rest } = f;
+    // L'humeur a son propre enregistrement (`saveMood`) : l'écriture ne doit pas remettre une ancienne valeur.
+    const { date: d, updatedAt: _u, mood: _m, ...rest } = f;
     await saveJournal(d, rest);
     setSaved(true);
   }, 600, date);
@@ -72,7 +77,7 @@ function Daily({ date, today, setDate }: { date: string; today: string; setDate:
     persist(f);
   };
   const remove = async () => {
-    if (!(await confirm('Supprimer la page de ce jour ?'))) return;
+    if (!(await confirm(`Supprimer la page de ce jour ?${loaded?.mood ? ' L\'humeur notée reste dans Santé & énergie.' : ''}`))) return;
     await deleteJournal(date);
     setForm(EMPTY_JOURNAL(date));
   };
@@ -80,11 +85,14 @@ function Daily({ date, today, setDate }: { date: string; today: string; setDate:
   return (
     <div className="split">
       <Card className="journal-paper" title={cap(fmt(date, date.slice(0, 4) === today.slice(0, 4) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy'))}
-        actions={(entry || !saved) && <span className="tiny muted row gap-4" aria-live="polite">{saved ? <><Check size={13} />Enregistré</> : 'Enregistrement…'}</span>}>
+        actions={(entry || loaded?.mood || !saved) && <span className="tiny muted row gap-4" aria-live="polite">{saved ? <><Check size={13} />Enregistré</> : 'Enregistrement…'}</span>}>
         {form && form.date === date && (
           <div className="col gap-16">
             <div className="journal-mood">
-              <div className="col gap-4"><span className="small muted">Humeur</span><Rating label="Humeur" value={form.mood} onChange={(mood) => update({ mood })} /></div>
+              <div className="col gap-4">
+                <span className="mood-head"><span className="small muted">Humeur</span><Link className="link" to="/health?chart=mood"><LineChart size={14} aria-hidden />Voir l'historique</Link></span>
+                <Rating label="Humeur" value={loaded?.mood} onChange={(mood) => saveMood(date, mood)} />
+              </div>
               <div className="col gap-4"><span className="small muted">Note de la journée</span>
                 <Seg label="Note de la journée, sur 5" value={form.rating ?? 0} onChange={(r) => update({ rating: r === form.rating ? null : r })} options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}` }))} />
               </div>
@@ -155,7 +163,10 @@ function Writing({ form, date, today, update }: { form: JournalEntry; date: stri
 const FIRST = 8;
 
 function PastPages({ date, today, setDate }: { date: string; today: string; setDate: (d: string) => void }) {
-  const all = useLiveQuery(() => db.journal.orderBy('date').reverse().toArray(), []);
+  const all = useLiveQuery(async () => {
+    const health = new Map((await db.health.toArray()).map((h) => [h.date, h]));
+    return (await db.journal.orderBy('date').reverse().toArray()).map((j) => ({ ...j, mood: dayMood(health.get(j.date), j) }));
+  }, []);
   const [q, setQ] = useState('');
   const [more, setMore] = useState(false);
   const pages = useMemo(() => (all ?? []).filter((j) => { const t = journalText(j); return t && (!q.trim() || matches(q, t)); }), [all, q]);

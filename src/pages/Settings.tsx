@@ -14,6 +14,7 @@ import { fmt, fmtDateTime, todayKey } from '../lib/dates';
 import { askPermission, notificationsSupported } from '../lib/notifications';
 import { hashPin, requestPersistence, storageInfo } from '../lib/security';
 import { WIDGETS, setPrefs, usePrefs } from '../lib/settings';
+import { dayMood, withJournalMoods } from '../lib/mood';
 import { count } from '../lib/text';
 
 export default function SettingsPage() {
@@ -47,6 +48,12 @@ export default function SettingsPage() {
     if (table === 'habitLogs') {
       const habits = new Map((await db.habits.toArray()).map((h) => [h.id, h.name]));
       data = rows.map((r) => ({ ...r, habitId: habits.get(r.habitId as string) ?? r.habitId }));
+    }
+    // L'humeur du jour est la même dans les deux fichiers, où qu'elle ait été notée.
+    if (table === 'health') data = withJournalMoods(await db.health.toArray(), await db.journal.toArray()).map((h) => ({ ...h }));
+    if (table === 'journal') {
+      const health = new Map((await db.health.toArray()).map((h) => [h.date, h]));
+      data = (await db.journal.toArray()).map((j) => ({ ...j, mood: dayMood(health.get(j.date), j) }));
     }
     download(`life-os-${table}-${todayKey()}.csv`, '\ufeff' + toCSV(data, cols), 'text/csv;charset=utf-8');
   };

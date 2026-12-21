@@ -232,12 +232,12 @@ export function SegBar({ parts, format }: { parts: { name: string; value: number
 }
 
 /** Conteneur de graphique avec bascule vers la vue tableau (accessibilité, lecture exacte). */
-export function ChartCard({ title, subtitle, table, children, actions }: {
-  title: string; subtitle?: string; table: { head: string[]; rows: (string | number)[][] }; children: ReactNode; actions?: ReactNode;
+export function ChartCard({ id, title, subtitle, table, children, actions }: {
+  id?: string; title: string; subtitle?: string; table: { head: string[]; rows: (string | number)[][] }; children: ReactNode; actions?: ReactNode;
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <section className="card">
+    <section className="card" id={id} tabIndex={id ? -1 : undefined} aria-label={id ? title : undefined}>
       <header className="card-head">
         <div className="grow">
           <h2>{title}</h2>

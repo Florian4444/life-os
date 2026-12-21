@@ -98,13 +98,14 @@ export async function loadDemo(): Promise<void> {
     mk(shiftKey(today, 1), 7), mk(null, 8), mk(null, 4), mk(shiftKey(today, -2), 3),
   );
 
+  const moods = new Map(health.map((h) => [h.date, h.mood]));
   const journal: JournalEntry[] = days.filter((d) => d < today && r() < 0.5).map((d) => ({
     date: d,
     content: ['Journée dense mais productive. J\'ai avancé sur ce qui comptait.', 'Fatigué ce matin, mieux après la marche du midi.', 'Bonne discussion avec l\'équipe sur les priorités du trimestre.', 'Journée calme. J\'ai pris le temps de lire et de cuisiner.'][Math.floor(r() * 4)],
     wins: ['Rapport bouclé', 'Séance de sport faite malgré la pluie', 'Inbox à zéro', '30 pages lues'][Math.floor(r() * 4)],
     lessons: ['Commencer par la tâche la plus difficile', 'Couper les notifications en concentration', 'Dire non plus tôt'][Math.floor(r() * 3)],
     gratitude: 'Un bon repas partagé', tomorrow: 'Avancer le portfolio', mood: 2 + Math.floor(r() * 4), rating: 2 + Math.floor(r() * 4), updatedAt: at(d, 22),
-  }));
+  })).map((j) => ({ ...j, mood: moods.get(j.date) ?? j.mood }));
 
   const timeLogs: TimeLog[] = [];
   for (const d of days.slice(-14)) {

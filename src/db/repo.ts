@@ -150,8 +150,22 @@ export async function deleteHabit(h: Habit): Promise<void> {
 /* ---------- Santé, énergie, temps ---------- */
 
 export async function saveHealth(date: DayKey, patch: Partial<HealthEntry>): Promise<void> {
-  const cur = await db.health.get(date);
-  await db.health.put({ ...(cur ?? { date }), ...patch, date, updatedAt: now() });
+  await db.transaction('rw', db.health, async () => {
+    const cur = await db.health.get(date);
+    await db.health.put({ ...(cur ?? { date }), ...patch, date, updatedAt: now() });
+  });
+}
+
+/**
+ * Humeur du jour, la même dans Santé et dans le Journal : elle s'enregistre dans Santé.
+ * Une humeur notée autrefois dans le Journal suit le changement, sinon elle réapparaîtrait en effaçant celle de Santé.
+ */
+export async function saveMood(date: DayKey, mood: number | null): Promise<void> {
+  await db.transaction('rw', [db.health, db.journal], async () => {
+    const page = await db.journal.get(date);
+    if (page?.mood != null) await db.journal.update(date, { mood });
+    if (mood !== null || (await db.health.get(date))) await saveHealth(date, { mood });
+  });
 }
 
 export async function addTimeLog(p: Omit<TimeLog, 'id' | 'createdAt'>): Promise<void> {
@@ -254,9 +268,14 @@ export async function saveJournal(date: DayKey, patch: Partial<JournalEntry>): P
   if (isNew) await log({ entity: 'journal', entityId: date, action: 'create', label: `Journal du ${date}` });
 }
 
+/** Supprime les textes du jour ; une humeur notée seulement dans cette page est d'abord reprise dans Santé. */
 export async function deleteJournal(date: DayKey): Promise<void> {
-  await db.journal.delete(date);
-  await log({ entity: 'journal', entityId: date, action: 'delete', label: `Journal du ${date}` });
+  await db.transaction('rw', [db.health, db.journal, db.history], async () => {
+    const mood = (await db.journal.get(date))?.mood;
+    if (mood != null && (await db.health.get(date))?.mood == null) await saveHealth(date, { mood });
+    await db.journal.delete(date);
+    await log({ entity: 'journal', entityId: date, action: 'delete', label: `Journal du ${date}` });
+  });
 }
 
 export async function saveReview(r: Omit<WeeklyReview, 'createdAt' | 'updatedAt'>): Promise<void> {

@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 40 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, pays visités) et un parcours de bout en bout dans Chromium.
+- **Tests** : 45 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, pays visités) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -54,6 +54,7 @@ life-os/
 │   │   ├── stats.ts            scores, régularité, analyses par domaine
 │   │   ├── coach.ts            recommandations, bilan, organisation de la semaine
 │   │   ├── journal.ts          amorces d'écriture tirées de la journée
+│   │   ├── mood.ts             humeur du jour, commune à Santé et au Journal
 │   │   ├── countries.ts        197 pays et 39 territoires, décompte par continent
 │   │   ├── world-map.ts        carte du monde en pixels (générée par scripts/build-world.mjs)
 │   │   ├── search.ts           recherche globale
@@ -80,7 +81,7 @@ life-os/
 | `timeLogs` | temps consacré par domaine de vie | id |
 | `books`, `learnings`, `skills` | lectures, formations, compétences (avec historique de niveau) | id |
 | `notes` | notes, idées, réflexions (étiquettes, épinglage) | id |
-| `journal` | une page par jour : texte libre + réussites, leçons, gratitude, priorité de demain | date |
+| `journal` | une page par jour : texte libre + réussites, leçons, gratitude, priorité de demain ; l'humeur se note désormais dans `health`, les anciennes (`mood`) restent lues pour les jours où `health` n'en a pas | date |
 | `reviews` | bilans hebdomadaires | lundi de la semaine |
 | `history` | journal de toutes les actions (créations, réalisations, suppressions) | auto |
 | `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) | clé |
@@ -98,9 +99,9 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 | **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
 | **Objectifs** | chiffres clés, filtres (derrière un bouton sur smartphone), cartes avec avancement, échéance et prochaine étape, réussites | déplier une carte pour ses étapes et ses actions, étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
 | **Habitudes** | habitudes du jour, une ligne par habitude (semaine en cours, série, record, taux 30 j), **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |
-| **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, activité, eau, note), temps consacré, évolution 7/30/90 jours | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
+| **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, activité, eau, note), temps consacré, évolution 7/30/90 jours, dont le graphique « Humeur et énergie » | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
 | **Développement** | vue d'ensemble (en cours, objectifs liés, compétences, dernières réflexions), puis livres, formations, compétences (niveau actuel/visé), réflexions et bilans | progression de lecture, notes, historique de niveau |
-| **Journal** | page du jour (texte libre, amorces, 4 questions, humeur, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
+| **Journal** | page du jour (texte libre, amorces, 4 questions, humeur partagée avec Santé et lien vers son historique, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
 | **Voyages** | carte du monde en pixels, pays visités, part du monde, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; zoom par continent, glisser, pincer ; liste cochable au clavier ; annulable |
 | **Statistiques** | régularité, taux de réalisation, habitudes les plus suivies, évolution quotidienne/hebdomadaire/mensuelle, répartition du temps, progrès par domaine | un filtre de période pour toute la page, infobulles au survol et au clavier, **vue tableau** |
 | **Coach** | conseils, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic, annulables |

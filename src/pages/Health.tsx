@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Activity, Clock, Droplets, Moon, Smile, Trash2, Zap, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { AreaId } from '../db/schema';
-import { addTimeLog, deleteTimeLog, saveHealth } from '../db/repo';
+import { addTimeLog, deleteTimeLog, saveHealth, saveMood } from '../db/repo';
 import { Page } from '../components/layout';
 import { BarChart, ChartCard, Legend, LineChart, SegBar } from '../components/charts';
 import { DayNav, NumberField } from '../components/controls';
@@ -12,6 +13,7 @@ import { AreaSelect, AutoText, Card, Empty, Field, Rating, Seg, Stats, Stepper, 
 import { AREAS, areaColor, areaLabel } from '../lib/areas';
 import { cap, durationLabel, fmt, fmtLong, fmtShort, lastDays } from '../lib/dates';
 import { useIsMobile, useToday } from '../lib/hooks';
+import { dayMood, withJournalMoods } from '../lib/mood';
 import { usePrefs } from '../lib/settings';
 import { mean, timeByArea } from '../lib/stats';
 import { count, plural } from '../lib/text';
@@ -20,22 +22,37 @@ const num = (v: number | null | undefined, d = 1) => (v == null ? '–' : v.toLo
 /** Valeur et unité, ou « – » seul quand rien n'est saisi. */
 const withUnit = (v: number | null, unit: string) => (v === null ? '–' : <>{num(v)}<small> {unit}</small></>);
 
-type ChartId = 'sleep' | 'energy' | 'activity' | 'water';
+type ChartId = 'sleep' | 'mood' | 'activity' | 'water';
 
 export default function Health() {
+  const [params, setParams] = useSearchParams();
   const today = useToday();
   const mobile = useIsMobile();
   const prefs = usePrefs();
   const [picked, setPicked] = useState<string | null>(null);
   const date = picked ?? today;
   const [period, setPeriod] = useState<7 | 30 | 90>(30);
-  const [chart, setChart] = useState<ChartId>('sleep');
-  const loaded = useLiveQuery(async () => ({ date, entry: await db.health.get(date) }), [date]);
-  const all = useLiveQuery(() => db.health.toArray(), []);
+  const [chart, setChart] = useState<ChartId>(params.get('chart') === 'mood' ? 'mood' : 'sleep');
+  const loaded = useLiveQuery(async () => {
+    const [entry, page] = await Promise.all([db.health.get(date), db.journal.get(date)]);
+    return { date, entry, mood: dayMood(entry, page) };
+  }, [date]);
+  const all = useLiveQuery(async () => withJournalMoods(await db.health.toArray(), await db.journal.toArray()), []);
   const timeLogs = useLiveQuery(() => db.timeLogs.toArray(), []);
+  const shown = !!(prefs && all && timeLogs);
+  // Arrivée depuis le Journal : on se place directement sur le graphique de l'humeur.
+  const target = params.get('chart');
+  useEffect(() => {
+    if (!shown || target !== 'mood') return;
+    const el = document.getElementById('chart-mood') ?? document.getElementById('evolution');
+    el?.scrollIntoView();
+    el?.focus({ preventScroll: true });
+    setParams({}, { replace: true });
+  }, [shown, target]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!prefs || !all || !timeLogs) return null;
   const ready = loaded?.date === date;
   const entry = ready ? loaded.entry : undefined;
+  const mood = ready ? loaded.mood : null;
 
   const days = lastDays(period, today);
   const by = new Map(all.map((h) => [h.date, h]));
@@ -55,8 +72,8 @@ export default function Health() {
         <BarChart data={pts('sleepHours')} color="var(--series-1)" format={(v) => `${num(v)} h`} reference={{ value: goals.sleep, label: `${num(goals.sleep)} h` }} />
       </ChartCard>
     ),
-    energy: (
-      <ChartCard key="energy" title="Énergie et humeur" subtitle="De 1 à 5" table={{ head: ['Jour', 'Énergie', 'Humeur'], rows: days.map((d) => [fmtLong(d), by.get(d)?.energy ?? '–', by.get(d)?.mood ?? '–']) }}>
+    mood: (
+      <ChartCard key="mood" id="chart-mood" title="Humeur et énergie" subtitle="De 1 à 5" table={{ head: ['Jour', 'Énergie', 'Humeur'], rows: days.map((d) => [fmtLong(d), by.get(d)?.energy ?? '–', by.get(d)?.mood ?? '–']) }}>
         <LineChart labels={pts('energy').map((p) => p.label)} fullLabels={days.map(fmtLong)} min={0} max={5} format={(v) => num(v)} height={160}
           series={[{ name: 'Énergie', color: 'var(--series-1)', values: pts('energy').map((p) => p.value) }, { name: 'Humeur', color: 'var(--series-3)', values: pts('mood').map((p) => p.value) }]} />
         <Legend items={[{ name: 'Énergie', color: 'var(--series-1)', line: true }, { name: 'Humeur', color: 'var(--series-3)', line: true }]} />
@@ -89,8 +106,8 @@ export default function Health() {
             <Measure wide icon={Zap} label="Énergie" hint={level(entry?.energy, ENERGY_LABELS)}>
               <Rating bare kind="energy" label="Énergie" value={entry?.energy} labels={ENERGY_LABELS} onChange={(energy) => set({ energy })} />
             </Measure>
-            <Measure wide icon={Smile} label="Humeur" hint={level(entry?.mood, MOOD_LABELS)}>
-              <Rating bare label="Humeur" value={entry?.mood} labels={MOOD_LABELS} onChange={(mood) => set({ mood })} />
+            <Measure wide icon={Smile} label="Humeur" hint={level(mood, MOOD_LABELS)}>
+              <Rating bare label="Humeur" value={mood} labels={MOOD_LABELS} onChange={(m) => saveMood(date, m)} />
             </Measure>
             <Measure icon={Droplets} label="Eau" hint={<><span>Objectif : {count(goals.water, 'verre')} de 25 cl</span>
               <span className="glasses" aria-hidden>{Array.from({ length: Math.max(goals.water, water ?? 0) }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</span></>}>
@@ -111,7 +128,7 @@ export default function Health() {
         <TimeSpent date={date} logs={timeLogs.filter((l) => l.date === date)} />
       </div>
 
-      <div className="section-head">
+      <div className="section-head" id="evolution" tabIndex={-1}>
         <h2>Évolution</h2>
         <Seg value={period} onChange={setPeriod} options={[{ id: 7, label: '7 jours' }, { id: 30, label: '30 jours' }, { id: 90, label: '90 jours' }]} label="Période" />
       </div>
@@ -125,12 +142,12 @@ export default function Health() {
           ]} />
           {mobile ? (
             <>
-              <div className="toolbar"><Seg label="Graphique affiché" value={chart} onChange={setChart} options={[{ id: 'sleep', label: 'Sommeil' }, { id: 'energy', label: 'Énergie' }, { id: 'activity', label: 'Activité' }, { id: 'water', label: 'Eau' }]} /></div>
+              <div className="toolbar"><Seg label="Graphique affiché" value={chart} onChange={setChart} options={[{ id: 'sleep', label: 'Sommeil' }, { id: 'mood', label: 'Humeur' }, { id: 'activity', label: 'Activité' }, { id: 'water', label: 'Eau' }]} /></div>
               {charts[chart]}
             </>
           ) : <div className="grid grid-2">{Object.values(charts)}</div>}
         </>
-      ) : <div className="card"><Empty icon={<Activity size={20} />} title="Pas encore de données sur cette période">Renseignez votre sommeil et votre énergie ci-dessus : les courbes apparaîtront dès les premiers jours.</Empty></div>}
+      ) : <div className="card"><Empty icon={<Activity size={20} />} title="Pas encore de données sur cette période">Renseignez votre sommeil, votre énergie ou votre humeur ci-dessus : les courbes apparaîtront dès les premiers jours.</Empty></div>}
 
       <div className="mt-16">
         <ChartCard title="Répartition du temps" subtitle={`Temps noté du ${fmtShort(days[0])} au ${fmtShort(today)}, par domaine de vie`}

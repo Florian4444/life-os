@@ -880,6 +880,9 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 /* Journal */
 .journal-paper { min-height: 420px; }
 .journal-mood { display: flex; flex-wrap: wrap; gap: 14px 40px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.mood-head { display: flex; align-items: center; gap: 8px; }
+.mood-head .link { gap: 6px; font-size: 13px; min-height: var(--tap-sm); padding: 0 6px; margin: -6px 0; }
+#chart-mood, #evolution { scroll-margin-top: 96px; } #chart-mood:focus, #evolution:focus { outline: none; }
 .writing { display: flex; flex-direction: column; gap: 10px; }
 .writing .textarea.bare { min-height: 120px; field-sizing: content; font-size: 16px; line-height: 1.65; resize: none; }
 .starters { display: flex; flex-direction: column; gap: 8px; }
