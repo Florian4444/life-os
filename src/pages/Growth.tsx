@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, GraduationCap, Lightbulb, Plus, Star, Target, Trash2, TrendingUp } from 'lucide-react';
-import { useState } from 'react';
+import { BookOpen, GraduationCap, Lightbulb, Star, Target, Trash2, TrendingUp } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { Book, Learning, Note, Skill } from '../db/schema';
@@ -9,69 +9,175 @@ import {
 } from '../db/repo';
 import { Page, useEditors } from '../components/layout';
 import {
-  AreaChip, AreaSelect, Card, Empty, Field, Modal, Progress, Tabs, useConfirm, useToast,
+  AreaSelect, Card, Empty, Field, Modal, Progress, Seg, Stars, Tabs, useConfirm, useToast,
 } from '../components/ui';
-import { fmtDateTime, fmtShort, todayKey } from '../lib/dates';
-import { goalProgress } from '../lib/goals';
-import { count } from '../lib/text';
 import { NumberField, Select, Slider } from '../components/controls';
+import { areaColor, areaLabel } from '../lib/areas';
+import { REVIEW_QUESTIONS } from '../lib/coach';
+import { fmtShort, shiftKey, todayKey } from '../lib/dates';
+import { deadline, goalProgress } from '../lib/goals';
+import { useIsMobile } from '../lib/hooks';
+import { keyOf } from '../lib/stats';
+import { count } from '../lib/text';
 
-type Tab = 'books' | 'learning' | 'skills' | 'reflections' | 'goals';
+type Tab = 'overview' | 'books' | 'learning' | 'skills' | 'reflections';
+interface Creating { creating: boolean; setCreating: (v: boolean) => void }
+
+const TABS: { id: Tab; label: string; add?: string }[] = [
+  { id: 'overview', label: 'Vue d\'ensemble' },
+  { id: 'books', label: 'Livres', add: 'Ajouter un livre' },
+  { id: 'learning', label: 'Formations', add: 'Ajouter une formation' },
+  { id: 'skills', label: 'Compétences', add: 'Ajouter une compétence' },
+  { id: 'reflections', label: 'Réflexions', add: 'Nouvelle réflexion' },
+];
 
 export default function Growth() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) || 'books';
+  const mobile = useIsMobile();
+  const [creating, setCreating] = useState(false);
+  // Une adresse inconnue ou ancienne (`?tab=goals`) mène à la vue d'ensemble, qui montre ces objectifs.
+  const tab = TABS.find((t) => t.id === params.get('tab')) ?? TABS[0];
+  const go = (id: Tab) => { setCreating(false); setParams(id === 'overview' ? {} : { tab: id }); };
+  const c = { creating, setCreating };
   return (
-    <Page title="Développement personnel" sub="Lectures, apprentissages, compétences et réflexions" add={null}>
-      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} options={[
-        { id: 'books', label: 'Livres' }, { id: 'learning', label: 'Formations' }, { id: 'skills', label: 'Compétences' },
-        { id: 'reflections', label: 'Réflexions et bilans' }, { id: 'goals', label: 'Objectifs de progression' },
-      ]} />
-      {tab === 'books' && <Books />}
-      {tab === 'learning' && <Learnings />}
-      {tab === 'skills' && <Skills />}
-      {tab === 'reflections' && <Reflections />}
-      {tab === 'goals' && <GrowthGoals />}
+    <Page title="Développement" sub={mobile ? undefined : 'Ce que vous lisez, apprenez et améliorez'}
+      add={tab.add ? { label: tab.add, run: () => setCreating(true) } : null}>
+      <Tabs label="Développement" value={tab.id} onChange={go} options={TABS} />
+      {tab.id === 'overview' && <Overview go={go} />}
+      {tab.id === 'books' && <Books {...c} />}
+      {tab.id === 'learning' && <Learnings {...c} />}
+      {tab.id === 'skills' && <Skills {...c} />}
+      {tab.id === 'reflections' && <Reflections {...c} />}
     </Page>
+  );
+}
+
+/* ---------- Vue d'ensemble ---------- */
+
+function Overview({ go }: { go: (t: Tab) => void }) {
+  const { open } = useEditors();
+  const [edit, setEdit] = useState<{ book?: Book; learning?: Learning; skill?: Skill; note?: Note } | null>(null);
+  const data = useLiveQuery(async () => ({
+    books: await db.books.toArray(), learnings: await db.learnings.toArray(), skills: await db.skills.toArray(),
+    notes: await db.notes.where('kind').equals('reflection').reverse().sortBy('updatedAt'),
+    goals: await db.goals.filter((g) => g.status === 'active' && (g.area === 'learning' || g.area === 'personal')).toArray(),
+  }), []);
+  if (!data) return null;
+  const today = todayKey();
+  const reading = data.books.filter((b) => b.status === 'reading');
+  const studying = data.learnings.filter((l) => l.status === 'inprogress');
+  const goals = data.goals.sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
+  // Les compétences où l'écart entre le niveau actuel et le niveau visé est le plus grand d'abord.
+  const skills = [...data.skills].sort((a, b) => (b.target - b.level) - (a.target - a.level)).slice(0, 5);
+  const more = (label: string, to: Tab) => <button className="more link-btn" onClick={() => go(to)}>{label}</button>;
+  const none = (text: string, label: string, run: () => void) => <div className="none"><p className="small muted">{text}</p><button className="btn sm" onClick={run}>{label}</button></div>;
+  return (
+    <div className="split">
+      <div className="col gap-16">
+        <Card title="En cours" icon={<BookOpen size={16} />}>
+          {reading.length + studying.length ? (
+            <div className="list rows">
+              {reading.map((b) => <BookRow key={b.id} b={b} onClick={() => setEdit({ book: b })} />)}
+              {studying.map((l) => <LearningRow key={l.id} l={l} onClick={() => setEdit({ learning: l })} />)}
+            </div>
+          ) : none('Aucune lecture ni formation commencée.', 'Voir mes livres', () => go('books'))}
+        </Card>
+        <Card title="Objectifs liés" icon={<Target size={16} />} actions={goals.length > 0 && <Link className="more" to="/goals">Tous les objectifs</Link>}>
+          {goals.length ? (
+            <div className="list rows">
+              {goals.map((g) => {
+                const due = deadline(g.targetDate, today);
+                return (
+                  <Link to={`/goals?open=${g.id}`} className="line" key={g.id}>
+                    <span className="line-top"><span className="name clamp-2">{g.title}</span><span className="num">{goalProgress(g)} %</span></span>
+                    <Progress value={goalProgress(g)} thin label={`Avancement : ${g.title}`} />
+                    <span className="tiny muted row gap-12"><Area id={g.area} />{due && <span className={due.tone}>{due.text}</span>}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : none('Vos objectifs des domaines Apprentissage et Personnel s\'affichent ici.', 'Créer un objectif', () => open({ kind: 'goal' }))}
+        </Card>
+      </div>
+      <div className="col gap-16">
+        <Card title="Compétences" icon={<TrendingUp size={16} />} actions={data.skills.length > 0 && more('Tout voir', 'skills')}>
+          {skills.length ? (
+            <div className="list rows">{skills.map((s) => <SkillRow key={s.id} s={s} onClick={() => setEdit({ skill: s })} />)}</div>
+          ) : none('Situez votre niveau actuel et celui que vous visez.', 'Évaluer une compétence', () => go('skills'))}
+        </Card>
+        <Card title="Dernières réflexions" icon={<Lightbulb size={16} />} actions={data.notes.length > 0 && more('Tout voir', 'reflections')}>
+          {data.notes.length ? (
+            <div className="list rows">
+              {data.notes.slice(0, 3).map((n) => (
+                <button className="line" key={n.id} onClick={() => setEdit({ note: n })}>
+                  <span className="line-top"><span className="name clamp-2">{n.title || 'Sans titre'}</span><span className="tiny muted">{fmtShort(keyOf(n.updatedAt))}</span></span>
+                  <span className="small muted clamp-2">{n.body}</span>
+                </button>
+              ))}
+            </div>
+          ) : none('Prenez du recul : ce qui marche, ce qui coince.', 'Écrire une réflexion', () => go('reflections'))}
+        </Card>
+      </div>
+      {edit?.book && <BookEditor book={edit.book} onClose={() => setEdit(null)} />}
+      {edit?.learning && <LearningEditor item={edit.learning} onClose={() => setEdit(null)} />}
+      {edit?.skill && <SkillEditor skill={edit.skill} onClose={() => setEdit(null)} />}
+      {edit?.note && <NoteEditor note={edit.note} kind="reflection" onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+const Area = ({ id }: { id: Skill['area'] }) => <span className="row gap-4"><span className="dot" style={{ background: areaColor(id) }} />{areaLabel(id)}</span>;
+
+/** Une ligne cliquable : titre et valeur, avancement, précision. */
+function Line({ title, value, progress, children, onClick }: { title: string; value?: ReactNode; progress?: number | null; children?: ReactNode; onClick: () => void }) {
+  return (
+    <button className="line" onClick={onClick}>
+      <span className="line-top"><span className="name clamp-2">{title}</span>{value}</span>
+      {progress != null && <Progress value={progress} thin label={`Avancement : ${title}`} />}
+      {children && <span className="tiny muted">{children}</span>}
+    </button>
   );
 }
 
 /* ---------- Livres ---------- */
 
-function Books() {
+const bookProgress = (b: Book) => (b.status === 'reading' && b.pages && b.currentPage != null ? Math.min(100, (b.currentPage / b.pages) * 100) : null);
+
+function BookRow({ b, onClick }: { b: Book; onClick: () => void }) {
+  const p = bookProgress(b);
+  const facts = [b.author,
+    b.status === 'reading' && b.currentPage != null && (b.pages ? `page ${b.currentPage} sur ${b.pages}` : `page ${b.currentPage}`),
+    b.status === 'toread' && b.pages && count(b.pages, 'page'),
+    b.status === 'done' && b.finishedAt && `terminé le ${fmtShort(b.finishedAt)}${b.finishedAt.slice(0, 4) === todayKey().slice(0, 4) ? '' : ` ${b.finishedAt.slice(0, 4)}`}`].filter(Boolean).join(' · ');
+  return (
+    <Line title={b.title} progress={p} onClick={onClick}
+      value={b.status === 'done' ? (b.rating ? <Stars value={b.rating} /> : undefined) : p !== null ? <span className="num">{Math.round(p)} %</span> : undefined}>
+      {facts || undefined}
+    </Line>
+  );
+}
+
+function Books({ creating, setCreating }: Creating) {
   const books = useLiveQuery(() => db.books.toArray(), []);
-  const [edit, setEdit] = useState<Book | 'new' | null>(null);
+  const [edit, setEdit] = useState<Book | null>(null);
+  if (!books) return null;
   const year = todayKey().slice(0, 4);
-  const cols: { id: Book['status']; label: string }[] = [{ id: 'reading', label: 'En cours' }, { id: 'toread', label: 'À lire' }, { id: 'done', label: 'Lus' }];
-  const readThisYear = (books ?? []).filter((b) => b.status === 'done' && b.finishedAt?.startsWith(year)).length;
+  const of = (s: Book['status']) => books.filter((b) => b.status === s).sort((a, b) => (s === 'done' ? (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '') : 0) || b.updatedAt - a.updatedAt);
+  const readThisYear = books.filter((b) => b.status === 'done' && b.finishedAt?.startsWith(year)).length;
+  const col = (s: Book['status'], title: string, empty: string) => (
+    <Card title={title} actions={of(s).length > 0 && <span className="small muted">{s === 'done' ? `${readThisYear} en ${year}` : count(of(s).length, 'livre')}</span>}>
+      {of(s).length ? <div className="list rows">{of(s).map((b) => <BookRow key={b.id} b={b} onClick={() => setEdit(b)} />)}</div> : <p className="small muted">{empty}</p>}
+    </Card>
+  );
   return (
     <>
-      <div className="row between wrap" style={{ marginBottom: 16 }}>
-        <span className="muted">{readThisYear} livre{readThisYear > 1 ? 's' : ''} lu{readThisYear > 1 ? 's' : ''} en {year}</span>
-        <button className="btn primary" onClick={() => setEdit('new')}><Plus size={16} />Ajouter un livre</button>
-      </div>
-      {books?.length ? (
-        <div className="grid grid-3">
-          {cols.map((c) => (
-            <Card key={c.id} title={`${c.label} (${books.filter((b) => b.status === c.id).length})`} icon={<BookOpen size={16} />}>
-              <div className="col gap-8">
-                {books.filter((b) => b.status === c.id).sort((a, b) => b.updatedAt - a.updatedAt).map((b) => (
-                  <button className="book" key={b.id} onClick={() => setEdit(b)}>
-                    <strong className="ellipsis" style={{ width: '100%' }}>{b.title}</strong>
-                    {b.author && <span className="small muted">{b.author}</span>}
-                    {b.status === 'reading' && b.pages ? (<><Progress value={((b.currentPage ?? 0) / b.pages) * 100} thin /><span className="tiny faint">p. {b.currentPage ?? 0} / {b.pages}</span></>) : null}
-                    {b.status === 'done' && (
-                      <span className="row gap-4 tiny faint">{b.rating ? '★'.repeat(b.rating) : ''}{b.finishedAt ? ` · fini le ${fmtShort(b.finishedAt)}` : ''}</span>
-                    )}
-                  </button>
-                ))}
-                {!books.some((b) => b.status === c.id) && <p className="small faint">Vide</p>}
-              </div>
-            </Card>
-          ))}
+      {books.length ? (
+        <div className="col gap-16">
+          {col('reading', 'En cours de lecture', 'Aucune lecture en cours. Ouvrez un livre de votre liste et passez-le « En cours ».')}
+          <div className="grid grid-2 top">{col('toread', 'À lire', 'Rien en attente.')}{col('done', 'Lus', 'Les livres terminés s\'ajoutent ici.')}</div>
         </div>
-      ) : <div className="card"><Empty icon={<BookOpen size={20} />} title="Votre bibliothèque est vide" action={<button className="btn primary sm" onClick={() => setEdit('new')}>Ajouter un livre</button>}>Suivez vos lectures, vos notes et vos citations.</Empty></div>}
-      {edit && <BookEditor book={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
+      ) : <div className="card"><Empty icon={<BookOpen size={20} />} title="Votre bibliothèque est vide" action={<button className="btn sm" onClick={() => setCreating(true)}>Ajouter un livre</button>}>Suivez vos lectures, vos notes et vos citations.</Empty></div>}
+      {(edit || creating) && <BookEditor book={edit ?? undefined} onClose={() => { setEdit(null); setCreating(false); }} />}
     </>
   );
 }
@@ -108,7 +214,7 @@ function BookEditor({ book, onClose }: { book?: Book; onClose: () => void }) {
       {f.status === 'done' && (
         <Field label="Note" group>
           <div className="row gap-4">{[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} className="btn sm icon" onClick={() => set({ rating: f.rating === n ? null : n })} aria-label={`${n} étoiles`} style={{ color: (f.rating ?? 0) >= n ? 'var(--series-6)' : 'var(--text-3)' }}><Star size={16} fill={(f.rating ?? 0) >= n ? 'currentColor' : 'none'} /></button>
+            <button key={n} className="btn sm icon" onClick={() => set({ rating: f.rating === n ? null : n })} aria-pressed={(f.rating ?? 0) >= n} aria-label={count(n, 'étoile')} style={{ color: (f.rating ?? 0) >= n ? 'var(--series-6)' : 'var(--text-3)' }}><Star size={16} fill={(f.rating ?? 0) >= n ? 'currentColor' : 'none'} /></button>
           ))}</div>
         </Field>
       )}
@@ -120,33 +226,33 @@ function BookEditor({ book, onClose }: { book?: Book; onClose: () => void }) {
 
 /* ---------- Formations ---------- */
 
-function Learnings() {
+const LEARNING_STATUS = { planned: 'Prévue', inprogress: 'En cours', done: 'Terminée' };
+
+function LearningRow({ l, onClick }: { l: Learning; onClick: () => void }) {
+  return (
+    <Line title={l.title} progress={l.status === 'inprogress' ? l.progress : null} onClick={onClick} value={l.status === 'inprogress' ? <span className="num">{l.progress} %</span> : undefined}>
+      {[l.provider, l.status === 'done' && l.finishedAt ? `terminée le ${fmtShort(l.finishedAt)}` : l.status === 'inprogress' ? null : LEARNING_STATUS[l.status].toLowerCase()].filter(Boolean).join(' · ') || undefined}
+    </Line>
+  );
+}
+
+function Learnings({ creating, setCreating }: Creating) {
   const items = useLiveQuery(() => db.learnings.toArray(), []);
-  const [edit, setEdit] = useState<Learning | 'new' | null>(null);
-  const order = { inprogress: 0, planned: 1, done: 2 };
+  const [edit, setEdit] = useState<Learning | null>(null);
+  if (!items) return null;
+  const groups = ([['inprogress', 'En cours'], ['planned', 'Prévues'], ['done', 'Terminées']] as const).map(([id, label]) => ({ id, label, list: items.filter((l) => l.status === id) })).filter((g) => g.list.length);
   return (
     <>
-      <div className="row between" style={{ marginBottom: 16 }}>
-        <span className="muted">{count(items?.filter((l) => l.status === 'done').length ?? 0, 'formation terminée')}</span>
-        <button className="btn primary" onClick={() => setEdit('new')}><Plus size={16} />Ajouter</button>
-      </div>
-      <div className="card">
-        {items?.length ? (
-          <div className="list">
-            {[...items].sort((a, b) => order[a.status] - order[b.status]).map((l) => (
-              <button className="item" key={l.id} onClick={() => setEdit(l)} style={{ background: 'none', border: 0, width: '100%', textAlign: 'left' }}>
-                <GraduationCap size={18} className="faint" />
-                <div className="grow col gap-4" style={{ minWidth: 0 }}>
-                  <div className="row between"><span className="ellipsis" style={{ fontWeight: 550 }}>{l.title}</span><span className="small muted tabular">{l.progress} %</span></div>
-                  <Progress value={l.progress} thin />
-                  <span className="tiny faint">{l.provider ? `${l.provider} · ` : ''}{{ planned: 'Prévue', inprogress: 'En cours', done: 'Terminée' }[l.status]}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        ) : <Empty icon={<GraduationCap size={20} />} title="Aucune formation suivie" action={<button className="btn primary sm" onClick={() => setEdit('new')}>Ajouter</button>}>Cours, certifications, langues : suivez votre progression.</Empty>}
-      </div>
-      {edit && <LearningEditor item={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
+      {items.length ? (
+        <div className="col gap-16">
+          {groups.map((g) => (
+            <Card key={g.id} title={g.label} actions={<span className="small muted">{count(g.list.length, 'formation')}</span>}>
+              <div className="list rows">{g.list.map((l) => <LearningRow key={l.id} l={l} onClick={() => setEdit(l)} />)}</div>
+            </Card>
+          ))}
+        </div>
+      ) : <div className="card"><Empty icon={<GraduationCap size={20} />} title="Aucune formation suivie" action={<button className="btn sm" onClick={() => setCreating(true)}>Ajouter une formation</button>}>Cours, certifications, langues : suivez votre progression.</Empty></div>}
+      {(edit || creating) && <LearningEditor item={edit ?? undefined} onClose={() => { setEdit(null); setCreating(false); }} />}
     </>
   );
 }
@@ -187,34 +293,37 @@ function LearningEditor({ item, onClose }: { item?: Learning; onClose: () => voi
 
 const LEVELS = ['Débutant', 'Notions', 'Intermédiaire', 'Avancé', 'Expert'];
 
-function Skills() {
+function SkillRow({ s, onClick, detail }: { s: Skill; onClick: () => void; detail?: boolean }) {
+  const reached = s.level >= s.target;
+  return (
+    <button className="line skill" onClick={onClick}>
+      <span className="grow">
+        <span className="name">{s.name}</span>
+        <span className="tiny muted">{LEVELS[s.level - 1]}{reached ? ', niveau visé atteint' : `, vise ${LEVELS[s.target - 1].toLowerCase()}`}</span>
+        {detail && <span className="tiny muted row wrap gap-12"><Area id={s.area} />{s.history.length > 1 && <span>{count(s.history.length - 1, 'changement')} de niveau depuis le {fmtShort(s.history[0].date)}</span>}</span>}
+      </span>
+      <span className="level-dots" role="img" aria-label={`Niveau ${s.level} sur 5, niveau visé ${s.target}`}>
+        {[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= s.level ? 'on' : n <= s.target ? 'target' : ''} />)}
+      </span>
+    </button>
+  );
+}
+
+function Skills({ creating, setCreating }: Creating) {
   const skills = useLiveQuery(() => db.skills.toArray(), []);
-  const [edit, setEdit] = useState<Skill | 'new' | null>(null);
+  const [edit, setEdit] = useState<Skill | null>(null);
+  if (!skills) return null;
   return (
     <>
-      <div className="row between" style={{ marginBottom: 16 }}>
-        <span className="muted">Niveau actuel et niveau visé, de 1 (débutant) à 5 (expert)</span>
-        <button className="btn primary" onClick={() => setEdit('new')}><Plus size={16} />Ajouter</button>
-      </div>
       <div className="card">
-        {skills?.length ? (
-          <div className="list">
-            {skills.map((s) => (
-              <button className="item" key={s.id} onClick={() => setEdit(s)} style={{ background: 'none', border: 0, width: '100%', textAlign: 'left' }}>
-                <TrendingUp size={18} className="faint" />
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="ellipsis" style={{ fontWeight: 550 }}>{s.name}</div>
-                  <div className="row gap-8 tiny faint"><AreaChip area={s.area} />{LEVELS[s.level - 1]}{s.history.length > 1 ? ` · ${count(s.history.length - 1, 'progression')} depuis le ${fmtShort(s.history[0].date)}` : ''}</div>
-                </div>
-                <span className="level-dots" aria-label={`Niveau ${s.level} sur 5, objectif ${s.target}`}>
-                  {[1, 2, 3, 4, 5].map((n) => <i key={n} className={`${n <= s.level ? 'on' : ''} ${n > s.level && n <= s.target ? 'target' : ''}`} />)}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : <Empty icon={<TrendingUp size={20} />} title="Aucune compétence suivie" action={<button className="btn primary sm" onClick={() => setEdit('new')}>Ajouter</button>}>Évaluez-vous honnêtement et fixez un niveau visé.</Empty>}
+        {skills.length ? (
+          <>
+            <div className="legend skill-legend"><span><span className="level-dots"><i className="on" /></span>Niveau actuel</span><span><span className="level-dots"><i className="target" /></span>Niveau visé</span><span>De 1 (débutant) à 5 (expert)</span></div>
+            <div className="list rows">{skills.map((s) => <SkillRow key={s.id} s={s} detail onClick={() => setEdit(s)} />)}</div>
+          </>
+        ) : <Empty icon={<TrendingUp size={20} />} title="Aucune compétence suivie" action={<button className="btn sm" onClick={() => setCreating(true)}>Ajouter une compétence</button>}>Évaluez-vous honnêtement et fixez un niveau visé.</Empty>}
       </div>
-      {edit && <SkillEditor skill={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
+      {(edit || creating) && <SkillEditor skill={edit ?? undefined} onClose={() => { setEdit(null); setCreating(false); }} />}
     </>
   );
 }
@@ -229,7 +338,7 @@ function SkillEditor({ skill, onClose }: { skill?: Skill; onClose: () => void })
     onClose();
   };
   const lv = (k: 'level' | 'target') => (
-    <div className="seg">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={f[k] === n ? 'on' : ''} onClick={() => set({ [k]: n })} title={LEVELS[n - 1]}>{n}</button>)}</div>
+    <Seg label={k === 'level' ? 'Niveau actuel' : 'Niveau visé'} value={f[k] ?? 1} onChange={(n) => set({ [k]: n })} options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}` }))} />
   );
   return (
     <Modal title={skill ? 'Compétence' : 'Nouvelle compétence'} onClose={onClose} footer={<>
@@ -253,36 +362,41 @@ function SkillEditor({ skill, onClose }: { skill?: Skill; onClose: () => void })
 
 /* ---------- Réflexions et bilans ---------- */
 
-function Reflections() {
+function Reflections({ creating, setCreating }: Creating) {
   const notes = useLiveQuery(() => db.notes.where('kind').equals('reflection').reverse().sortBy('updatedAt'), []);
   const reviews = useLiveQuery(() => db.reviews.orderBy('week').reverse().toArray(), []);
-  const [edit, setEdit] = useState<Note | 'new' | null>(null);
+  const [edit, setEdit] = useState<Note | null>(null);
+  if (!notes || !reviews) return null;
   return (
     <div className="split">
-      <div className="col gap-12">
-        <div className="row between"><strong>Réflexions</strong><button className="btn primary sm" onClick={() => setEdit('new')}><Plus size={14} />Nouvelle réflexion</button></div>
-        {notes?.length ? notes.map((n) => (
-          <button className="card" key={n.id} onClick={() => setEdit(n)} style={{ textAlign: 'left', cursor: 'pointer' }}>
-            <div className="row between"><strong>{n.title || 'Sans titre'}</strong><span className="tiny faint">{fmtDateTime(n.updatedAt)}</span></div>
-            <p className="small muted mt-8" style={{ whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.body}</p>
-          </button>
-        )) : <div className="card"><Empty icon={<Lightbulb size={20} />} title="Aucune réflexion">Prenez du recul : ce qui marche, ce qui coince, ce que vous en retenez.</Empty></div>}
-      </div>
-      <Card title="Bilans hebdomadaires" actions={<Link to="/coach?tab=review" className="btn sm">Faire mon bilan</Link>}>
-        {reviews?.length ? (
-          <div className="list">
+      <Card title="Réflexions" icon={<Lightbulb size={16} />}>
+        {notes.length ? (
+          <div className="list rows">
+            {notes.map((n) => (
+              <button className="line" key={n.id} onClick={() => setEdit(n)}>
+                <span className="line-top"><span className="name clamp-2">{n.title || 'Sans titre'}</span><span className="tiny muted">{fmtShort(keyOf(n.updatedAt))}</span></span>
+                <span className="note-body">{n.body}</span>
+              </button>
+            ))}
+          </div>
+        ) : <Empty icon={<Lightbulb size={20} />} title="Aucune réflexion" action={<button className="btn sm" onClick={() => setCreating(true)}>Écrire une réflexion</button>}>Prenez du recul : ce qui marche, ce qui coince, ce que vous en retenez.</Empty>}
+      </Card>
+      <Card title="Bilans de la semaine" actions={<Link to="/coach?tab=review" className="more">Faire mon bilan</Link>}>
+        {reviews.length ? (
+          <div className="col gap-4">
             {reviews.map((r) => (
-              <details key={r.week} className="item" style={{ display: 'block' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 550 }}>Semaine du {fmtShort(r.week)}</summary>
-                <div className="col gap-8 mt-8">
-                  {Object.entries(r.answers).filter(([, v]) => v.trim()).map(([k, v]) => <p key={k} className="small" style={{ whiteSpace: 'pre-wrap' }}>{v}</p>)}
-                </div>
+              <details key={r.week} className="done-list review">
+                <summary>Du {fmtShort(r.week)} au {fmtShort(shiftKey(r.week, 6))}</summary>
+                <dl>
+                  {Object.entries(r.answers).filter(([, v]) => v.trim()).map(([k, v]) => <div key={k}><dt className="tiny muted">{REVIEW_QUESTIONS.find((q) => q.id === k)?.q ?? k}</dt><dd className="small">{v}</dd></div>)}
+                  {!Object.values(r.answers).some((v) => v.trim()) && <p className="small muted">Bilan enregistré sans réponse.</p>}
+                </dl>
               </details>
             ))}
           </div>
-        ) : <p className="small muted">Vos bilans de fin de semaine, réalisés avec le coach, s'archivent ici.</p>}
+        ) : <p className="small muted">Vos bilans de fin de semaine, faits avec le coach, se rangent ici.</p>}
       </Card>
-      {edit && <NoteEditor note={edit === 'new' ? undefined : edit} kind="reflection" onClose={() => setEdit(null)} />}
+      {(edit || creating) && <NoteEditor note={edit ?? undefined} kind="reflection" onClose={() => { setEdit(null); setCreating(false); }} />}
     </div>
   );
 }
@@ -297,13 +411,13 @@ export function NoteEditor({ note, kind, onClose }: { note?: Note; kind: Note['k
     onClose();
   };
   return (
-    <Modal wide title={note ? 'Modifier' : { note: 'Nouvelle note', idea: 'Nouvelle idée', reflection: 'Nouvelle réflexion' }[kind]} onClose={onClose} footer={<>
+    <Modal wide title={note ? { note: 'Note', idea: 'Idée', reflection: 'Réflexion' }[note.kind] : { note: 'Nouvelle note', idea: 'Nouvelle idée', reflection: 'Nouvelle réflexion' }[kind]} onClose={onClose} footer={<>
       {note && <button className="btn danger left" onClick={async () => { if (await confirm('Supprimer cette note ?')) { await deleteNote(note); onClose(); } }}><Trash2 size={15} />Supprimer</button>}
       <button className="btn ghost" onClick={onClose}>Annuler</button>
-      <button className="btn primary" onClick={save}>Enregistrer</button>
+      <button className="btn primary" onClick={save} disabled={!f.title?.trim() && !f.body?.trim()}>Enregistrer</button>
     </>}>
       <input className="input title" placeholder="Titre" value={f.title ?? ''} onChange={(e) => setF({ ...f, title: e.target.value })} />
-      <textarea className="textarea" style={{ minHeight: 220 }} placeholder="Écrivez librement…" value={f.body ?? ''} onChange={(e) => setF({ ...f, body: e.target.value })} />
+      <textarea className="textarea" style={{ minHeight: 220 }} aria-label="Texte" placeholder="Écrivez librement…" value={f.body ?? ''} onChange={(e) => setF({ ...f, body: e.target.value })} />
       <div className="grid grid-2">
         <Field label="Type">
           <Select value={f.kind ?? kind} onChange={(k) => setF({ ...f, kind: k })} options={[{ id: 'note', label: 'Note' }, { id: 'idea', label: 'Idée' }, { id: 'reflection', label: 'Réflexion' }]} />
@@ -312,30 +426,5 @@ export function NoteEditor({ note, kind, onClose }: { note?: Note; kind: Note['k
       </div>
       {node}
     </Modal>
-  );
-}
-
-/* ---------- Objectifs de progression ---------- */
-
-function GrowthGoals() {
-  const goals = useLiveQuery(() => db.goals.filter((g) => g.status === 'active' && (g.area === 'learning' || g.area === 'personal')).toArray(), []);
-  const { open } = useEditors();
-  return (
-    <>
-      <div className="row between" style={{ marginBottom: 16 }}>
-        <span className="muted">Objectifs actifs des domaines Apprentissage et Personnel</span>
-        <button className="btn primary" onClick={() => open({ kind: 'goal' })}><Plus size={16} />Nouvel objectif</button>
-      </div>
-      <div className="grid grid-2">
-        {goals?.map((g) => (
-          <Link to={`/goals?open=${g.id}`} className="card col gap-8" key={g.id}>
-            <div className="row between"><strong className="ellipsis">{g.title}</strong><span className="muted tabular">{goalProgress(g)} %</span></div>
-            <Progress value={goalProgress(g)} thin />
-            <div className="row gap-4"><AreaChip area={g.area} />{g.targetDate && <span className="chip">échéance {fmtShort(g.targetDate)}</span>}</div>
-          </Link>
-        ))}
-      </div>
-      {!goals?.length && <div className="card"><Empty icon={<Target size={20} />} title="Aucun objectif de progression">Créez un objectif dans le domaine Apprentissage ou Personnel : il apparaîtra ici.</Empty></div>}
-    </>
   );
 }

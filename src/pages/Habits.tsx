@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, Bell, Flame, Pencil, Trophy } from 'lucide-react';
-import { useState } from 'react';
+import { Archive, ChevronDown, Flame, Pencil } from 'lucide-react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { db } from '../db/db';
 import type { Habit } from '../db/schema';
 import { toggleHabit } from '../db/repo';
@@ -9,14 +9,15 @@ import { HabitTile } from '../components/habit';
 import { HabitIcon } from '../components/icons';
 import { Page } from '../components/layout';
 import { ChartCard, HBars } from '../components/charts';
-import { AreaChip, Card, Empty, Seg } from '../components/ui';
-import { areaColor } from '../lib/areas';
-import { fmt, fmtLong, fmtShort, fmtWeekday, range, shiftKey, weekStart } from '../lib/dates';
+import { Card, Empty, Seg } from '../components/ui';
+import { areaColor, areaLabel } from '../lib/areas';
+import { cap, fmt, fmtLong, fmtWeekday, range, shiftKey, weekStart } from '../lib/dates';
 import {
-  bestStreak, completionRate, currentStreak, dayStatus, frequencyLabel, isDue,
+  bestStreak, completionRate, currentStreak, dayStatus, frequencyLabel, isDue, type DayStatus, streakUnit,
 } from '../lib/habits';
-import { useToday } from '../lib/hooks';
+import { useIsMobile, useToday } from '../lib/hooks';
 import { doneByHabit } from '../lib/stats';
+import { count } from '../lib/text';
 
 export default function Habits() {
   const today = useToday();
@@ -28,7 +29,8 @@ export default function Habits() {
   if (!habits || !logs) return null;
   const done = doneByHabit(logs);
   const active = habits.filter((h) => !h.archived);
-  const shown = habits.filter((h) => (view === 'active' ? !h.archived : h.archived));
+  const archived = habits.filter((h) => h.archived);
+  const shown = view === 'active' ? active : archived;
   const due = active.filter((h) => isDue(h, today));
   const doneToday = due.filter((h) => done.get(h.id)?.has(today)).length;
   const from = shiftKey(today, -(period - 1));
@@ -37,35 +39,34 @@ export default function Habits() {
   return (
     <Page title="Habitudes" sub={due.length ? `${doneToday} sur ${due.length} aujourd'hui` : 'Rien de prévu aujourd\'hui'}
       add={{ label: 'Nouvelle habitude', run: () => setEdit('new') }}>
-      {active.length ? (
-        <>
-          <Card title="Aujourd'hui" icon={<Flame size={16} />}>
-            <div className="grid grid-3">
-              {due.map((h) => <HabitTile key={h.id} habit={h} done={done.get(h.id) ?? new Set()} today={today} />)}
-              {!due.length && <p className="small muted">Aucune habitude prévue aujourd'hui. Profitez de cette journée de repos.</p>}
-            </div>
+      {habits.length ? (
+        <div className="col gap-16">
+          {active.length > 0 && (
+            <Card title="Aujourd'hui" icon={<Flame size={16} />}>
+              {due.length ? <div className="habit-today">{due.map((h) => <HabitTile key={h.id} habit={h} done={done.get(h.id) ?? new Set()} today={today} />)}</div>
+                : <p className="small muted">Aucune habitude prévue aujourd'hui. Profitez de cette journée de repos.</p>}
+            </Card>
+          )}
+
+          <Card title={view === 'active' ? 'Régularité' : 'Archivées'}
+            actions={archived.length > 0 && <Seg label="Habitudes affichées" value={view} onChange={setView} options={[{ id: 'active', label: 'Actives' }, { id: 'archived', label: 'Archivées' }]} />}>
+            {shown.length
+              ? <div className="list rows">{shown.map((h) => <HabitRow key={h.id} habit={h} done={done.get(h.id) ?? new Set()} today={today} onEdit={() => setEdit(h)} />)}</div>
+              : <Empty icon={<Archive size={20} />} title="Aucune habitude ici" />}
           </Card>
 
-          <div className="row between wrap mt-24" style={{ marginBottom: 12 }}>
-            <Seg value={view} onChange={setView} options={[{ id: 'active', label: `Actives (${active.length})` }, { id: 'archived', label: 'Archivées' }]} />
-          </div>
-          <div className="col gap-12">
-            {shown.map((h) => <HabitCard key={h.id} habit={h} done={done.get(h.id) ?? new Set()} today={today} onEdit={() => setEdit(h)} />)}
-            {!shown.length && <div className="card"><Empty icon={<Archive size={20} />} title="Aucune habitude archivée" /></div>}
-          </div>
-
-          <div className="mt-24">
-            <ChartCard title="Habitudes les plus suivies" subtitle={`Taux de régularité sur ${period} jours (réalisé / attendu)`}
-              actions={<Seg value={period} onChange={setPeriod} options={[{ id: 7, label: '7 j' }, { id: 30, label: '30 j' }, { id: 90, label: '90 j' }]} />}
-              table={{ head: ['Habitude', 'Réalisé', 'Attendu', 'Taux'], rows: ranking.map((r) => [r.h.name, r.done, r.expected, r.rate === null ? '–' : `${Math.round(r.rate * 100)} %`]) }}>
-              <HBars rows={ranking.map((r) => ({ label: <span className="row gap-8"><HabitIcon icon={r.h.icon} size={15} /><span className="ellipsis">{r.h.name}</span></span>, value: r.rate, color: areaColor(r.h.area), title: `${r.done}/${r.expected}` }))} />
+          {active.length > 0 && (
+            <ChartCard title="Habitudes les plus suivies" subtitle={`Part des fois prévues qui sont faites, sur ${period} jours`}
+              actions={<Seg label="Période" value={period} onChange={setPeriod} options={[{ id: 7, label: '7 j' }, { id: 30, label: '30 j' }, { id: 90, label: '90 j' }]} />}
+              table={{ head: ['Habitude', 'Fait', 'Prévu', 'Part'], rows: ranking.map((r) => [r.h.name, r.done, r.expected, r.rate === null ? '–' : `${Math.round(r.rate * 100)} %`]) }}>
+              <HBars rows={ranking.map((r) => ({ label: <span className="row gap-8"><HabitIcon icon={r.h.icon} size={15} /><span className="ellipsis">{r.h.name}</span></span>, value: r.rate, color: areaColor(r.h.area), title: `${r.done} sur ${r.expected}` }))} />
             </ChartCard>
-          </div>
-        </>
+          )}
+        </div>
       ) : (
         <div className="card">
           <Empty icon={<Flame size={20} />} title="Construisez vos premières habitudes"
-            action={<button className="btn primary" onClick={() => setEdit('new')}>Créer une habitude</button>}>
+            action={<button className="btn sm" onClick={() => setEdit('new')}>Créer une habitude</button>}>
             Commencez petit : une habitude de 2 minutes que vous êtes sûr de tenir vaut mieux qu'un grand programme abandonné.
           </Empty>
         </div>
@@ -75,71 +76,88 @@ export default function Habits() {
   );
 }
 
-function HabitCard({ habit: h, done, today, onEdit }: { habit: Habit; done: Set<string>; today: string; onEdit: () => void }) {
+function HabitRow({ habit: h, done, today, onEdit }: { habit: Habit; done: Set<string>; today: string; onEdit: () => void }) {
   const [open, setOpen] = useState(false);
   const week = range(weekStart(today), shiftKey(weekStart(today), 6));
   const cur = currentStreak(h, done, today);
   const best = bestStreak(h, done, today);
   const r30 = completionRate(h, done, shiftKey(today, -29), today, today);
-  const unit = h.frequency.type === 'weekly' ? 'sem.' : 'j';
   return (
-    <div className="card">
-      <div className="row wrap gap-16">
-        <span className="tile-icon lg"><HabitIcon icon={h.icon} size={20} /></span>
-        <div className="grow" style={{ minWidth: 160 }}>
-          <button className="title-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            <h3 style={{ fontSize: 15 }}>{h.name}</h3>
-          </button>
-          <div className="row wrap gap-4 mt-8"><AreaChip area={h.area} /><span className="chip">{frequencyLabel(h)}</span>{h.reminderTime && <span className="chip"><Bell size={11} />{h.reminderTime}</span>}</div>
-        </div>
-        <div className="week-dots" aria-label="Cette semaine">
-          {week.map((d) => {
-            const st = dayStatus(h, done, d, today);
-            return (
-              <button key={d} className={st === 'done' ? 'done' : st === 'missed' ? 'missed' : st === 'future' ? 'future' : ''}
-                disabled={st === 'future'} title={`${fmtLong(d)}${st === 'done' ? ' : fait' : ''}`} aria-label={`${fmtLong(d)} ${st === 'done' ? 'fait' : 'non fait'}`}
-                aria-pressed={st === 'done'} onClick={() => toggleHabit(h, d)}>
-                {fmtWeekday(d).slice(0, 1)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="row gap-16">
-          <div className="stat" style={{ alignItems: 'center' }}><span className="row gap-4 mini"><Flame size={15} className="faint" />{cur}</span><span className="tiny faint">série ({unit})</span></div>
-          <div className="stat" style={{ alignItems: 'center' }}><span className="row gap-4 mini"><Trophy size={15} className="faint" />{best}</span><span className="tiny faint">record</span></div>
-          <div className="stat" style={{ alignItems: 'center' }}><span className="mini" title={r30.rate === null ? undefined : `${r30.done} sur ${r30.expected}`}>{r30.rate === null ? '–' : `${Math.round(r30.rate * 100)} %`}</span><span className="tiny faint">30 jours</span></div>
-        </div>
-        <button className="btn ghost sm icon" onClick={onEdit} aria-label={`Modifier ${h.name}`}><Pencil size={15} /></button>
+    <article className="habit-row">
+      <span className="tile-icon"><HabitIcon icon={h.icon} size={19} /></span>
+      <div className="habit-id">
+        <h3>{h.name}</h3>
+        <p className="tiny muted"><span className="dot" style={{ background: areaColor(h.area) }} />{[areaLabel(h.area), frequencyLabel(h), h.reminderTime && `rappel à\u00a0${h.reminderTime}`].filter(Boolean).join('\u00a0· ')}</p>
       </div>
-      {open && <div className="mt-16"><HabitCalendar habit={h} done={done} today={today} /></div>}
-      {!open && <button className="btn ghost sm mt-8" onClick={() => setOpen(true)}>Voir le calendrier de régularité</button>}
-    </div>
+      <div className="week-dots" role="group" aria-label={`${h.name}, cette semaine`}>
+        {week.map((d) => {
+          const st = dayStatus(h, done, d, today);
+          return (
+            <button key={d} className={`${st} ${d === today ? 'now' : ''}`} disabled={st === 'future'} title={`${fmtLong(d)} : ${STATUS[st]}`} aria-label={fmtLong(d)}
+              aria-pressed={st === 'done'} onClick={() => toggleHabit(h, d)}>
+              {fmtWeekday(d).slice(0, 1)}
+            </button>
+          );
+        })}
+      </div>
+      <dl className="habit-figures">
+        <div><dt>{streakUnit(h, cur)} d'affilée</dt><dd>{cur}</dd></div>
+        <div><dt>record</dt><dd>{best}</dd></div>
+        <div title={r30.rate === null ? undefined : `${r30.done} sur ${r30.expected}`}><dt>sur 30 jours</dt><dd>{r30.rate === null ? '–' : `${Math.round(r30.rate * 100)} %`}</dd></div>
+      </dl>
+      <div className="habit-actions">
+        <button className="btn ghost sm icon" onClick={onEdit} aria-label={`Modifier : ${h.name}`} title="Modifier"><Pencil size={15} /></button>
+        <button className={`btn ghost sm icon turn ${open ? 'open' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Calendrier : ${h.name}`} title={open ? 'Masquer le calendrier' : 'Voir le calendrier'}><ChevronDown size={18} /></button>
+      </div>
+      {open && <HabitCalendar habit={h} done={done} today={today} />}
+    </article>
   );
 }
 
-/** Calendrier de régularité : 26 semaines, une case par jour (cliquable pour corriger un oubli). */
+const STATUS: Record<DayStatus, string> = { done: 'fait', missed: 'manqué', rest: 'non prévu', pending: 'à faire', future: 'à venir', before: 'avant la création' };
+
+/**
+ * Calendrier de régularité, une case par jour. On choisit un jour (au doigt, à la souris ou aux flèches),
+ * puis un bouton le corrige : aucune case n'est modifiée par un appui maladroit.
+ */
 function HabitCalendar({ habit, done, today }: { habit: Habit; done: Set<string>; today: string }) {
-  const start = shiftKey(weekStart(today), -7 * 25);
+  const weeks = useIsMobile() ? 13 : 26;
+  const [sel, setSel] = useState(today);
+  const ref = useRef<HTMLDivElement>(null);
+  const start = shiftKey(weekStart(today), -7 * (weeks - 1));
   const days = range(start, shiftKey(weekStart(today), 6));
-  const months: { label: string; col: number }[] = [];
-  days.forEach((d, i) => { if (i % 7 === 0 && (i === 0 || fmt(d, 'M') !== fmt(days[i - 7], 'M'))) months.push({ label: fmt(d, 'MMM'), col: i / 7 }); });
+  const label = (i: number) => (i === 0 || fmt(days[i], 'M') !== fmt(days[i - 7], 'M') ? cap(fmt(days[i], 'MMM')) : null);
+  // Le mois de la première semaine est omis s'il n'a pas la place de s'écrire avant le suivant.
+  const months = days.map((_, i) => i).filter((i) => i % 7 === 0 && label(i) && !(i === 0 && (label(7) || label(14))));
+  const status = dayStatus(habit, done, sel, today);
+  const onKey = (e: KeyboardEvent) => {
+    const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = shiftKey(sel, step);
+    if (to < start || to > today) return;
+    setSel(to);
+    ref.current?.querySelectorAll('button')[days.indexOf(to)]?.focus();
+  };
   return (
-    <div>
-      <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '16px', fontSize: 11, color: 'var(--text-3)', marginBottom: 4, position: 'relative', height: 14 }}>
-        {months.map((m) => <span key={m.col} style={{ position: 'absolute', left: m.col * 16 }}>{m.label}</span>)}
-      </div>
-      <div className="heatmap" role="grid" aria-label={`Calendrier de régularité de ${habit.name}`}>
+    <div className="habit-cal" style={{ '--weeks': weeks } as React.CSSProperties}>
+      <div className="heat-months" aria-hidden>{months.map((i) => <span key={i} style={{ gridColumn: `${i / 7 + 1} / span 3` }}>{label(i)}</span>)}</div>
+      <div className="heatmap" role="group" aria-label={`Régularité de ${habit.name}, ${weeks} semaines`} ref={ref} onKeyDown={onKey}>
         {days.map((d) => {
           const st = dayStatus(habit, done, d, today);
-          return <button key={d} className={`c ${st}`} disabled={st === 'future'} title={`${fmtShort(d)} : ${{ done: 'fait', missed: 'manqué', rest: 'non prévu', pending: 'à faire', future: '', before: 'avant la création' }[st]}`}
-            aria-label={`${fmtLong(d)} ${st === 'done' ? 'fait' : 'non fait'}`} onClick={() => toggleHabit(habit, d)} />;
+          return <button key={d} className={`c ${st} ${d === sel ? 'sel' : ''}`} disabled={st === 'future'} tabIndex={d === sel ? 0 : -1} title={`${fmt(d, 'd MMM')} : ${STATUS[st]}`}
+            aria-label={`${fmtLong(d)} : ${STATUS[st]}`} aria-pressed={d === sel} onClick={() => setSel(d)} />;
         })}
       </div>
-      <div className="legend mt-8">
-        <span><span className="sw" style={{ background: 'var(--heat-3)' }} />Fait</span>
-        <span><span className="sw" style={{ background: 'var(--heat-0)', boxShadow: 'inset 0 0 0 1px var(--border-strong)' }} />Manqué</span>
-        <span><span className="sw" style={{ boxShadow: 'inset 0 0 0 1px var(--border)' }} />Non prévu</span>
-        <span className="faint">Cliquez sur un jour passé pour corriger un oubli.</span>
+      <div className="heat-foot">
+        <div className="row gap-12 wrap">
+          <span className="small" aria-live="polite"><strong>{cap(fmt(sel, 'EEEE d MMMM'))}</strong> <span className="muted">{STATUS[status]}</span></span>
+          <button className="btn sm" onClick={() => toggleHabit(habit, sel)}>{status === 'done' ? 'Marquer comme non fait' : 'Marquer comme fait'}</button>
+        </div>
+        <div className="legend">
+          <span><i className="c done" />Fait</span><span><i className="c missed" />Manqué</span><span><i className="c rest" />Non prévu</span>
+          <span className="sr-only">{count(done.size, 'jour fait', 'jours faits')} au total</span>
+        </div>
       </div>
     </div>
   );

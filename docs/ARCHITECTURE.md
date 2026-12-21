@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 25 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach) et un parcours de bout en bout dans Chromium.
+- **Tests** : 33 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -53,6 +53,7 @@ life-os/
 │   │   ├── planner.ts          créneaux libres, organisation de la journée
 │   │   ├── stats.ts            scores, régularité, analyses par domaine
 │   │   ├── coach.ts            recommandations, bilan, organisation de la semaine
+│   │   ├── journal.ts          amorces d'écriture tirées de la journée
 │   │   ├── search.ts           recherche globale
 │   │   ├── notifications.ts    rappels locaux
 │   │   ├── security.ts         code PBKDF2, stockage persistant
@@ -91,18 +92,18 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 |---|---|---|
 | **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/eau/énergie, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
 | **Aujourd'hui** | progression, liste « À faire », planning horaire, suggestions, tâches à planifier | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, navigation de jour en jour, **organisation automatique** dans les créneaux libres, report des retards |
-| **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal | sélection d'un jour → détail, ajout, accès au planning et au journal |
-| **Objectifs** | statistiques, filtres horizon / perso-pro / statut, cartes avec étapes, réalisations et historique | étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
-| **Habitudes** | habitudes du jour, cartes (série, record, taux 30 j), semaine en cours, **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |
+| **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
+| **Objectifs** | chiffres clés, filtres (derrière un bouton sur smartphone), cartes avec avancement, échéance et prochaine étape, réussites | déplier une carte pour ses étapes et ses actions, étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
+| **Habitudes** | habitudes du jour, une ligne par habitude (semaine en cours, série, record, taux 30 j), **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |
 | **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, activité, eau, note), temps consacré, évolution 7/30/90 jours | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
-| **Développement** | livres (à lire / en cours / lus), formations, compétences (niveau actuel/visé), réflexions et bilans, objectifs de progression | progression de lecture, notes, historique de niveau |
-| **Journal** | page du jour (texte libre + 4 questions, humeur, note), historique avec recherche, notes et idées | enregistrement automatique, recherche plein texte, épinglage, étiquettes |
+| **Développement** | vue d'ensemble (en cours, objectifs liés, compétences, dernières réflexions), puis livres, formations, compétences (niveau actuel/visé), réflexions et bilans | progression de lecture, notes, historique de niveau |
+| **Journal** | page du jour (texte libre, amorces, 4 questions, humeur, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
 | **Statistiques** | régularité, taux de réalisation, habitudes les plus suivies, évolution quotidienne/hebdomadaire/mensuelle, répartition du temps, progrès par domaine | un filtre de période pour toute la page, infobulles au survol et au clavier, **vue tableau** |
-| **Coach** | analyse, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic |
+| **Coach** | conseils, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic, annulables |
 | **Historique** | toutes les actions, groupées par jour | filtres et recherche |
 | **Réglages** | profil, thème, journée type, objectifs santé, notifications, code de verrouillage, stockage, export/import | |
 
-Transverses : **recherche globale et palette de commandes** (`⌘K` / `Ctrl+K` ou `/`), **ajout rapide** (`N`), navigation latérale (ordinateur), rail d'icônes (tablette), barre d'onglets (smartphone).
+Transverses : **recherche globale et palette de commandes** (`⌘K` / `Ctrl+K` ou `/`), **ajout rapide** (`N`), navigation latérale (ordinateur), barre réduite avec logo et libellés courts (tablette), barre d'onglets (smartphone).
 
 ---
 

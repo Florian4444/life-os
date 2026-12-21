@@ -1,168 +1,191 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, ChevronLeft, ChevronRight, Clock, Droplets, Moon, Plus, Trash2, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { Activity, Clock, Droplets, Moon, Smile, Trash2, Zap, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { db } from '../db/db';
 import type { AreaId } from '../db/schema';
 import { addTimeLog, deleteTimeLog, saveHealth } from '../db/repo';
 import { Page } from '../components/layout';
-import { BarChart, ChartCard, LineChart, SegBar } from '../components/charts';
-import { NumberField } from '../components/controls';
+import { BarChart, ChartCard, Legend, LineChart, SegBar } from '../components/charts';
+import { DayNav, NumberField } from '../components/controls';
 import { ENERGY_LABELS, MOOD_LABELS, SLEEP_LABELS } from '../components/icons';
-import { AreaSelect, Card, Empty, Field, Rating, Seg, Stepper, useDebouncedSave } from '../components/ui';
+import { AreaSelect, AutoText, Card, Empty, Field, Rating, Seg, Stats, Stepper, useToast } from '../components/ui';
 import { AREAS, areaColor, areaLabel } from '../lib/areas';
-import { durationLabel, fmt, fmtLong, fmtShort, lastDays, shiftKey } from '../lib/dates';
-import { useToday } from '../lib/hooks';
+import { cap, durationLabel, fmt, fmtLong, fmtShort, lastDays } from '../lib/dates';
+import { useIsMobile, useToday } from '../lib/hooks';
 import { usePrefs } from '../lib/settings';
 import { mean, timeByArea } from '../lib/stats';
-import { count } from '../lib/text';
+import { count, plural } from '../lib/text';
 
 const num = (v: number | null | undefined, d = 1) => (v == null ? '–' : v.toLocaleString('fr-FR', { maximumFractionDigits: d }));
+/** Valeur et unité, ou « – » seul quand rien n'est saisi. */
+const withUnit = (v: number | null, unit: string) => (v === null ? '–' : <>{num(v)}<small> {unit}</small></>);
+
+type ChartId = 'sleep' | 'energy' | 'activity' | 'water';
 
 export default function Health() {
   const today = useToday();
+  const mobile = useIsMobile();
   const prefs = usePrefs();
-  const [date, setDate] = useState(today);
+  const [picked, setPicked] = useState<string | null>(null);
+  const date = picked ?? today;
   const [period, setPeriod] = useState<7 | 30 | 90>(30);
-  const entry = useLiveQuery(() => db.health.get(date), [date]);
+  const [chart, setChart] = useState<ChartId>('sleep');
+  const loaded = useLiveQuery(async () => ({ date, entry: await db.health.get(date) }), [date]);
   const all = useLiveQuery(() => db.health.toArray(), []);
   const timeLogs = useLiveQuery(() => db.timeLogs.toArray(), []);
-  const saveNote = useDebouncedSave((note: string) => saveHealth(date, { note }));
-  const [note, setNote] = useState<string | null>(null);
-  const [tl, setTl] = useState<{ area: AreaId; label: string; minutes: number }>({ area: 'work', label: '', minutes: 60 });
   if (!prefs || !all || !timeLogs) return null;
+  const ready = loaded?.date === date;
+  const entry = ready ? loaded.entry : undefined;
 
   const days = lastDays(period, today);
   const by = new Map(all.map((h) => [h.date, h]));
   const pts = (k: 'sleepHours' | 'activityMinutes' | 'waterGlasses' | 'energy' | 'mood') =>
     days.map((d) => ({ label: fmt(d, period > 7 ? 'd/M' : 'EEE'), full: fmtLong(d), value: by.get(d)?.[k] ?? null }));
-  const inPeriod = days.map((d) => by.get(d)).filter(Boolean);
-  const avgSleep = mean(inPeriod.map((h) => h!.sleepHours));
-  const avgEnergy = mean(inPeriod.map((h) => h!.energy));
-  const avgWater = mean(inPeriod.map((h) => h!.waterGlasses));
-  const hasAct = inPeriod.some((h) => h!.activityMinutes != null);
-  const totalAct = inPeriod.reduce((a, h) => a + (h!.activityMinutes ?? 0), 0);
-  const dayLogs = timeLogs.filter((l) => l.date === date);
+  const inPeriod = days.map((d) => by.get(d)).filter((h) => !!h);
+  const nights = inPeriod.filter((h) => h.sleepHours != null).length;
+  const active = inPeriod.filter((h) => h.activityMinutes != null);
   const dist = timeByArea(timeLogs, days[0], today);
   const set = (p: Parameters<typeof saveHealth>[1]) => saveHealth(date, p);
-  const noteValue = note ?? entry?.note ?? '';
+  const water = entry?.waterGlasses ?? null;
+  const goals = prefs.goals;
+
+  const charts: Record<ChartId, ReactNode> = {
+    sleep: (
+      <ChartCard key="sleep" title="Sommeil" subtitle="Heures par nuit, objectif en pointillé" table={{ head: ['Jour', 'Heures'], rows: pts('sleepHours').map((p) => [p.full, num(p.value)]) }}>
+        <BarChart data={pts('sleepHours')} color="var(--series-1)" format={(v) => `${num(v)} h`} reference={{ value: goals.sleep, label: `${num(goals.sleep)} h` }} />
+      </ChartCard>
+    ),
+    energy: (
+      <ChartCard key="energy" title="Énergie et humeur" subtitle="De 1 à 5" table={{ head: ['Jour', 'Énergie', 'Humeur'], rows: days.map((d) => [fmtLong(d), by.get(d)?.energy ?? '–', by.get(d)?.mood ?? '–']) }}>
+        <LineChart labels={pts('energy').map((p) => p.label)} fullLabels={days.map(fmtLong)} min={0} max={5} format={(v) => num(v)} height={160}
+          series={[{ name: 'Énergie', color: 'var(--series-1)', values: pts('energy').map((p) => p.value) }, { name: 'Humeur', color: 'var(--series-3)', values: pts('mood').map((p) => p.value) }]} />
+        <Legend items={[{ name: 'Énergie', color: 'var(--series-1)', line: true }, { name: 'Humeur', color: 'var(--series-3)', line: true }]} />
+      </ChartCard>
+    ),
+    activity: (
+      <ChartCard key="activity" title="Activité physique" subtitle="Minutes par jour, objectif en pointillé" table={{ head: ['Jour', 'Minutes'], rows: pts('activityMinutes').map((p) => [p.full, p.value ?? '–']) }}>
+        <BarChart data={pts('activityMinutes')} color="var(--series-3)" format={(v) => `${Math.round(v)} min`} reference={{ value: goals.activity, label: `${goals.activity} min` }} />
+      </ChartCard>
+    ),
+    water: (
+      <ChartCard key="water" title="Eau" subtitle="Verres de 25 cl par jour, objectif en pointillé" table={{ head: ['Jour', 'Verres'], rows: pts('waterGlasses').map((p) => [p.full, p.value ?? '–']) }}>
+        <BarChart data={pts('waterGlasses')} color="var(--series-4)" format={(v) => num(v, 1)} reference={{ value: goals.water, label: `${goals.water}` }} />
+      </ChartCard>
+    ),
+  };
 
   return (
-    <Page title="Santé & énergie" sub="Saisie manuelle, en quelques secondes par jour">
+    <Page title="Santé & énergie" sub={mobile ? undefined : 'Quelques secondes de saisie par jour'} add={null}
+      toolbar={<DayNav date={date} today={today} max={today} onChange={(d) => setPicked(d === today ? null : d)} />}>
       <div className="split">
-        <Card title={date === today ? 'Aujourd\'hui' : fmtLong(date)}
-          actions={
-            <div className="row gap-4">
-              <button className="btn sm icon" onClick={() => { setDate(shiftKey(date, -1)); setNote(null); }} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
-              {date !== today && <button className="btn sm" onClick={() => { setDate(today); setNote(null); }}>Aujourd'hui</button>}
-              <button className="btn sm icon" disabled={date >= today} onClick={() => { setDate(shiftKey(date, 1)); setNote(null); }} aria-label="Jour suivant"><ChevronRight size={15} /></button>
-            </div>
-          }>
-          <div className="grid grid-2 gap-24">
-            <div className="col gap-12">
-              <span className="row gap-8" style={{ fontWeight: 550 }}><Moon size={16} className="faint" />Sommeil (nuit précédente)</span>
-              <div className="row wrap gap-12">
-                <Stepper value={entry?.sleepHours} start={prefs.goals.sleep} step={0.5} max={16} format={(v) => `${num(v)} h`} onChange={(sleepHours) => set({ sleepHours })} />
-                <span className="tiny faint">objectif {prefs.goals.sleep} h</span>
+        <Card title={date === today ? 'Aujourd\'hui' : cap(fmt(date, 'EEEE d MMMM'))}>
+          <div className="measures">
+            <Measure icon={Moon} label="Sommeil" hint={`Objectif : ${num(goals.sleep)} h`}>
+              <Stepper label="Sommeil" value={entry?.sleepHours} start={goals.sleep} step={0.5} max={16} format={(v) => `${num(v)} h`} onChange={(sleepHours) => set({ sleepHours })} />
+            </Measure>
+            <Measure wide label="Qualité du sommeil" hint={level(entry?.sleepQuality, SLEEP_LABELS)}>
+              <Rating bare label="Qualité du sommeil" value={entry?.sleepQuality} labels={SLEEP_LABELS} onChange={(sleepQuality) => set({ sleepQuality })} />
+            </Measure>
+            <Measure wide icon={Zap} label="Énergie" hint={level(entry?.energy, ENERGY_LABELS)}>
+              <Rating bare kind="energy" label="Énergie" value={entry?.energy} labels={ENERGY_LABELS} onChange={(energy) => set({ energy })} />
+            </Measure>
+            <Measure wide icon={Smile} label="Humeur" hint={level(entry?.mood, MOOD_LABELS)}>
+              <Rating bare label="Humeur" value={entry?.mood} labels={MOOD_LABELS} onChange={(mood) => set({ mood })} />
+            </Measure>
+            <Measure icon={Droplets} label="Eau" hint={<><span>Objectif : {count(goals.water, 'verre')} de 25 cl</span>
+              <span className="glasses" aria-hidden>{Array.from({ length: Math.max(goals.water, water ?? 0) }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</span></>}>
+              <Stepper label="Verres d'eau" value={water} start={1} max={40} format={(v) => count(v, 'verre')} onChange={(waterGlasses) => set({ waterGlasses })} />
+            </Measure>
+            <Measure icon={Activity} label="Activité" hint={`Objectif : ${goals.activity} min`}>
+              <Stepper label="Activité physique" value={entry?.activityMinutes} start={goals.activity} step={5} max={600} format={(v) => `${v} min`} onChange={(activityMinutes) => set({ activityMinutes })} />
+            </Measure>
+            {ready && (
+              <div className="measure-texts" key={date}>
+                <AutoText scope={date} label="Type d'activité" placeholder="Type d'activité (marche, yoga…)" value={entry?.activityType ?? ''} onSave={(d, activityType) => saveHealth(d, { activityType })} />
+                <AutoText scope={date} label="Note du jour" placeholder="Note : douleurs, stress, contexte…" value={entry?.note ?? ''} onSave={(d, note) => saveHealth(d, { note })} />
               </div>
-              <span className="small muted">Qualité</span>
-              <Rating label="Qualité du sommeil" value={entry?.sleepQuality} labels={SLEEP_LABELS} onChange={(sleepQuality) => set({ sleepQuality })} />
-            </div>
-            <div className="col gap-12">
-              <span className="row gap-8" style={{ fontWeight: 550 }}><Zap size={16} className="faint" />Énergie ressentie</span>
-              <Rating kind="energy" label="Énergie ressentie" value={entry?.energy} labels={ENERGY_LABELS} onChange={(energy) => set({ energy })} />
-              <span className="small muted">Humeur</span>
-              <Rating label="Humeur" value={entry?.mood} labels={MOOD_LABELS} onChange={(mood) => set({ mood })} />
-            </div>
-            <div className="col gap-12">
-              <span className="row gap-8" style={{ fontWeight: 550 }}><Activity size={16} className="faint" />Activité physique</span>
-              <div className="row wrap gap-12">
-                <Stepper value={entry?.activityMinutes} start={prefs.goals.activity} step={5} max={600} format={(v) => `${v} min`} onChange={(activityMinutes) => set({ activityMinutes })} />
-                <span className="tiny faint">objectif {prefs.goals.activity} min</span>
-              </div>
-              <input className="input" placeholder="Type (marche, course, yoga…)" value={entry?.activityType ?? ''} onChange={(e) => set({ activityType: e.target.value })} />
-            </div>
-            <div className="col gap-12">
-              <span className="row gap-8" style={{ fontWeight: 550 }}><Droplets size={16} className="faint" />Hydratation</span>
-              <div className="row wrap gap-4" role="group" aria-label="Verres d'eau">
-                {Array.from({ length: Math.max(prefs.goals.water, (entry?.waterGlasses ?? 0) + 1) }, (_, i) => (
-                  <button key={i} className={`btn icon glass ${i < (entry?.waterGlasses ?? 0) ? 'on' : ''}`}
-                    onClick={() => set({ waterGlasses: i + 1 === entry?.waterGlasses ? i : i + 1 })} aria-label={`${i + 1} verre${i ? 's' : ''}`}>
-                    <Droplets size={14} />
-                  </button>
-                ))}
-              </div>
-              <span className="tiny faint">{entry?.waterGlasses == null ? 'Non renseigné' : `${count(entry.waterGlasses, 'verre')} de 25 cl`} · objectif {prefs.goals.water}</span>
-            </div>
+            )}
           </div>
-          <textarea className="textarea mt-16" style={{ minHeight: 56 }} placeholder="Note (facultatif) : douleurs, stress, contexte…" value={noteValue}
-            onChange={(e) => { setNote(e.target.value); saveNote(e.target.value); }} />
-          <p className="tiny faint mt-8">Enregistrement automatique.</p>
+          <p className="tiny faint mt-16">Tout s'enregistre au fur et à mesure.</p>
         </Card>
-
-        <Card title="Temps consacré" icon={<Clock size={16} />}>
-          <div className="col gap-8">
-            <div className="grid grid-2">
-              <Field label="Domaine"><AreaSelect value={tl.area} onChange={(area) => setTl({ ...tl, area })} /></Field>
-              <Field label="Durée" group><NumberField label="Durée en minutes" unit="min" min={1} max={1440} step={5} value={tl.minutes} onChange={(v) => setTl({ ...tl, minutes: v ?? 1 })} /></Field>
-            </div>
-            <div className="row">
-              <input className="input" placeholder="Activité (ex. Travail profond)" value={tl.label} onChange={(e) => setTl({ ...tl, label: e.target.value })} />
-              <button className="btn primary" disabled={!tl.minutes} onClick={async () => { await addTimeLog({ date, area: tl.area, label: tl.label.trim() || areaLabel(tl.area), minutes: tl.minutes }); setTl({ ...tl, label: '' }); }}><Plus size={15} />Ajouter</button>
-            </div>
-          </div>
-          <div className="list mt-16">
-            {dayLogs.map((l) => (
-              <div className="item" key={l.id}>
-                <span className="dot" style={{ background: areaColor(l.area) }} />
-                <span className="grow ellipsis">{l.label}</span>
-                <span className="small muted tabular">{durationLabel(l.minutes)}</span>
-                <button className="btn ghost sm icon" onClick={() => deleteTimeLog(l.id)} aria-label="Supprimer"><Trash2 size={14} /></button>
-              </div>
-            ))}
-            {!dayLogs.length && <p className="small muted">Aucun temps saisi pour ce jour.</p>}
-          </div>
-          {!!dayLogs.length && <p className="small muted mt-8">Total : {durationLabel(dayLogs.reduce((a, l) => a + l.minutes, 0))}</p>}
-        </Card>
+        <TimeSpent date={date} logs={timeLogs.filter((l) => l.date === date)} />
       </div>
 
-      <div className="row between wrap mt-24" style={{ marginBottom: 12 }}>
-        <h2 style={{ fontSize: 17 }}>Évolution</h2>
+      <div className="section-head">
+        <h2>Évolution</h2>
         <Seg value={period} onChange={setPeriod} options={[{ id: 7, label: '7 jours' }, { id: 30, label: '30 jours' }, { id: 90, label: '90 jours' }]} label="Période" />
       </div>
       {inPeriod.length ? (
         <>
-          <div className="grid grid-4" style={{ marginBottom: 16 }}>
-            <div className="card stat"><span className="label">Sommeil moyen</span><span className="value">{num(avgSleep)} h</span><span className="hint">sur {count(inPeriod.filter((h) => h!.sleepHours != null).length, 'nuit saisie')}</span></div>
-            <div className="card stat"><span className="label">Énergie moyenne</span><span className="value">{num(avgEnergy)}/5</span></div>
-            <div className="card stat"><span className="label">Activité totale</span><span className="value">{hasAct ? durationLabel(totalAct) : '–'}</span></div>
-            <div className="card stat"><span className="label">Eau par jour</span><span className="value">{num(avgWater)}</span><span className="hint">verres en moyenne</span></div>
-          </div>
-          <div className="grid grid-2">
-            <ChartCard title="Sommeil" subtitle="Heures par nuit · ligne pointillée : votre objectif" table={{ head: ['Jour', 'Heures'], rows: pts('sleepHours').map((p) => [p.full!, num(p.value)]) }}>
-              <BarChart data={pts('sleepHours')} color="var(--series-1)" format={(v) => `${num(v)} h`} reference={{ value: prefs.goals.sleep, label: `${prefs.goals.sleep} h` }} />
-            </ChartCard>
-            <ChartCard title="Énergie et humeur" subtitle="Échelle de 1 à 5" table={{ head: ['Jour', 'Énergie', 'Humeur'], rows: days.map((d) => [fmtLong(d), by.get(d)?.energy ?? '–', by.get(d)?.mood ?? '–']) }}>
-              <LineChart labels={pts('energy').map((p) => p.label)} fullLabels={days.map(fmtLong)} min={0} max={5} format={(v) => num(v)}
-                series={[{ name: 'Énergie', color: 'var(--series-1)', values: pts('energy').map((p) => p.value) }, { name: 'Humeur', color: 'var(--series-3)', values: pts('mood').map((p) => p.value) }]} />
-              <div className="legend mt-8"><span><span className="sw" style={{ background: 'var(--series-1)', height: 2 }} />Énergie</span><span><span className="sw" style={{ background: 'var(--series-3)', height: 2 }} />Humeur</span></div>
-            </ChartCard>
-            <ChartCard title="Activité physique" subtitle="Minutes par jour" table={{ head: ['Jour', 'Minutes'], rows: pts('activityMinutes').map((p) => [p.full!, p.value ?? '–']) }}>
-              <BarChart data={pts('activityMinutes')} color="var(--series-3)" format={(v) => `${Math.round(v)} min`} reference={{ value: prefs.goals.activity, label: `${prefs.goals.activity} min` }} />
-            </ChartCard>
-            <ChartCard title="Hydratation" subtitle="Verres de 25 cl par jour" table={{ head: ['Jour', 'Verres'], rows: pts('waterGlasses').map((p) => [p.full!, p.value ?? '–']) }}>
-              <BarChart data={pts('waterGlasses')} color="var(--series-4)" format={(v) => num(v, 0)} reference={{ value: prefs.goals.water, label: `${prefs.goals.water}` }} />
-            </ChartCard>
-          </div>
+          <Stats items={[
+            { label: 'Sommeil moyen', value: withUnit(mean(inPeriod.map((h) => h.sleepHours)), 'h'), hint: nights ? `sur ${count(nights, 'nuit saisie')}` : undefined },
+            { label: 'Énergie moyenne', value: withUnit(mean(inPeriod.map((h) => h.energy)), 'sur 5') },
+            { label: 'Activité', value: active.length ? durationLabel(active.reduce((a, h) => a + h.activityMinutes!, 0)) : '–', hint: active.length ? `sur ${count(active.length, 'jour saisi')}` : undefined },
+            { label: 'Eau par jour', value: ((w) => withUnit(w, plural(w ?? 0, 'verre')))(mean(inPeriod.map((h) => h.waterGlasses))) },
+          ]} />
+          {mobile ? (
+            <>
+              <div className="toolbar"><Seg label="Graphique affiché" value={chart} onChange={setChart} options={[{ id: 'sleep', label: 'Sommeil' }, { id: 'energy', label: 'Énergie' }, { id: 'activity', label: 'Activité' }, { id: 'water', label: 'Eau' }]} /></div>
+              {charts[chart]}
+            </>
+          ) : <div className="grid grid-2">{Object.values(charts)}</div>}
         </>
       ) : <div className="card"><Empty icon={<Activity size={20} />} title="Pas encore de données sur cette période">Renseignez votre sommeil et votre énergie ci-dessus : les courbes apparaîtront dès les premiers jours.</Empty></div>}
 
       <div className="mt-16">
-        <ChartCard title="Répartition du temps" subtitle={`Temps déclaré sur ${period} jours, par domaine de vie`}
+        <ChartCard title="Répartition du temps" subtitle={`Temps noté du ${fmtShort(days[0])} au ${fmtShort(today)}, par domaine de vie`}
           table={{ head: ['Domaine', 'Temps'], rows: dist.map((d) => [areaLabel(d.area), durationLabel(d.minutes)]) }}>
           {dist.length ? <SegBar parts={AREAS.map((a) => ({ name: a.label, value: dist.find((d) => d.area === a.id)?.minutes ?? 0, color: areaColor(a.id) })).filter((p) => p.value > 0)} format={durationLabel} />
-            : <p className="small muted">Ajoutez du temps passé ci-dessus pour voir sa répartition. Période du {fmtShort(days[0])} au {fmtShort(today)}.</p>}
+            : <p className="small muted">Notez le temps consacré à vos activités pour voir sa répartition.</p>}
         </ChartCard>
       </div>
     </Page>
+  );
+}
+
+const level = (v: number | null | undefined, labels: string[]) => (v ? <span className="set">{labels[v - 1]}</span> : 'Non renseigné');
+
+/** Une mesure : intitulé et précision à gauche, réglage à droite (dessous sur mobile pour les échelles, `wide`). */
+function Measure({ icon: Icon, label, hint, wide, children }: { icon?: LucideIcon; label: string; hint?: ReactNode; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`measure ${wide ? 'wide' : ''} ${Icon ? '' : 'sub'}`}>
+      <span className="measure-icon" aria-hidden>{Icon && <Icon size={18} />}</span>
+      <div className="measure-text"><span className="name">{label}</span><span className="tiny muted">{hint}</span></div>
+      {children}
+    </div>
+  );
+}
+
+function TimeSpent({ date, logs }: { date: string; logs: { id: string; area: AreaId; label: string; minutes: number }[] }) {
+  const toast = useToast();
+  const [area, setArea] = useState<AreaId>('work');
+  const [label, setLabel] = useState('');
+  const [minutes, setMinutes] = useState(60);
+  const add = async () => { await addTimeLog({ date, area, label: label.trim() || areaLabel(area), minutes }); setLabel(''); };
+  return (
+    <Card title="Temps consacré" icon={<Clock size={16} />} actions={logs.length > 0 && <span className="small muted">{durationLabel(logs.reduce((a, l) => a + l.minutes, 0))}</span>}>
+      {logs.length ? (
+        <div className="list">
+          {logs.map((l) => (
+            <div className="item flush" key={l.id}>
+              <span className="dot" style={{ background: areaColor(l.area) }} />
+              <span className="grow ellipsis">{l.label}</span>
+              <span className="small muted">{durationLabel(l.minutes)}</span>
+              <button className="btn ghost sm icon" onClick={async () => { await deleteTimeLog(l.id); toast('Temps supprimé', { label: 'Annuler', run: () => addTimeLog({ date, area: l.area, label: l.label, minutes: l.minutes }) }); }} aria-label={`Supprimer : ${l.label}`} title="Supprimer"><Trash2 size={14} /></button>
+            </div>
+          ))}
+        </div>
+      ) : <p className="small muted">Rien de noté pour ce jour.</p>}
+      <form className="time-form" onSubmit={(e) => { e.preventDefault(); if (minutes) add(); }}>
+        <div className="grid grid-2 keep">
+          <Field label="Domaine"><AreaSelect value={area} onChange={setArea} /></Field>
+          <Field label="Durée" group><NumberField label="Durée en minutes" unit="min" min={1} max={1440} step={5} value={minutes} onChange={(v) => setMinutes(v ?? 1)} /></Field>
+        </div>
+        <div className="row">
+          <input className="input" placeholder="Activité (facultatif)" aria-label="Activité" value={label} onChange={(e) => setLabel(e.target.value)} />
+          <button className="btn" type="submit" disabled={!minutes}>Ajouter</button>
+        </div>
+      </form>
+    </Card>
   );
 }

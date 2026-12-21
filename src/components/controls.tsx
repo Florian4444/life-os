@@ -154,6 +154,18 @@ export function DatePicker({ value, onChange, clearable, label, compact, max }: 
   );
 }
 
+/** Passer d'un jour à l'autre : même barre sur Aujourd'hui, Santé et Journal. */
+export function DayNav({ date, today, onChange, max }: { date: string; today: string; onChange: (d: string) => void; max?: string }) {
+  return (
+    <div className="date-nav">
+      <button type="button" className="btn icon" onClick={() => onChange(shiftKey(date, -1))} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
+      <DatePicker compact label="Jour affiché" value={date} max={max} onChange={(d) => d && onChange(d)} />
+      <button type="button" className="btn icon" onClick={() => onChange(shiftKey(date, 1))} disabled={!!max && date >= max} aria-label="Jour suivant"><ChevronRight size={18} /></button>
+      {date !== today && <button type="button" className="btn" onClick={() => onChange(today)}>Aujourd'hui</button>}
+    </div>
+  );
+}
+
 const DOW = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 function shiftMonth(k: string, n: number): string {

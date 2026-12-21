@@ -2,7 +2,7 @@ import type { DayKey, Task } from '../db/schema';
 import type { Prefs } from './settings';
 import { fmt, lastDays, shiftKey, todayKey, weekStart, range, isoDay } from './dates';
 import { goalProgress } from './goals';
-import { count } from './text';
+import { count, typo } from './text';
 import {
   type Snapshot, activeDays, dayScores, habitRanking, mean,
 } from './stats';
@@ -88,9 +88,9 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
   const overdue = s.tasks.filter((t) => t.kind === 'task' && !t.done && t.date && t.date < today);
   if (overdue.length) {
     out.push({
-      id: 'tasks-overdue', tone: 'attention', title: `${overdue.length} tâche${overdue.length > 1 ? 's' : ''} en retard`,
+      id: 'tasks-overdue', tone: 'attention', title: `${count(overdue.length, 'tâche')} en retard`,
       detail: 'Pour chacune, décidez : la replanifier, la déléguer ou la supprimer. Une liste en retard pèse plus qu\'elle ne sert.',
-      basis: `Tâches non terminées dont la date est passée.`,
+      basis: 'Tâches non terminées dont la date est passée.',
       action: { label: 'Voir aujourd\'hui', to: '/today' },
     });
   }
@@ -105,14 +105,14 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       out.push({
         id: 'sleep-low', tone: 'attention', title: 'Sommeil en dessous de votre objectif',
         detail: 'Fixez une heure de coucher et un rappel 30 minutes avant ; avancer le coucher de 15 minutes par semaine est plus tenable qu\'un grand changement.',
-        basis: `Moyenne ${one(avg)} h sur ${sleep7.length} nuits saisies, objectif ${goal} h.`,
+        basis: `Moyenne ${one(avg)} h sur ${sleep7.length} nuits saisies, objectif ${one(goal)} h.`,
         action: { label: 'Suivi du sommeil', to: '/health' },
       });
     } else {
       out.push({
         id: 'sleep-ok', tone: 'positive', title: 'Sommeil conforme à votre objectif',
         detail: 'Gardez des horaires réguliers, y compris le week-end.',
-        basis: `Moyenne ${one(avg)} h sur ${sleep7.length} nuits saisies, objectif ${goal} h.`,
+        basis: `Moyenne ${one(avg)} h sur ${sleep7.length} nuits saisies, objectif ${one(goal)} h.`,
       });
     }
   }
@@ -128,7 +128,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       out.push({
         id: 'sleep-energy', tone: 'info', title: 'Votre énergie suit votre sommeil',
         detail: 'Dans vos données, les jours où vous dormez assez, votre énergie est nettement plus haute. C\'est un levier concret à protéger.',
-        basis: `Énergie moyenne ${one(eR)}/5 après ≥ ${prefs.goals.sleep} h (${rested.length} jours) contre ${one(eS)}/5 sinon (${short.length} jours). Corrélation observée, pas une preuve de cause.`,
+        basis: `Énergie moyenne ${one(eR)} sur 5 après au moins ${one(prefs.goals.sleep)} h de sommeil (${rested.length} jours), ${one(eS)} sinon (${short.length} jours). C'est un lien observé, pas une preuve de cause.`,
       });
     }
   }
@@ -137,7 +137,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
     out.push({
       id: 'energy-low', tone: 'attention', title: 'Énergie basse cette semaine',
       detail: 'Allégez les journées à venir : placez une seule tâche exigeante le matin et gardez des pauses réelles.',
-      basis: `Énergie moyenne ${one(mean(energy7)!)}/5 sur ${energy7.length} jours saisis.`,
+      basis: `Énergie moyenne ${one(mean(energy7)!)} sur 5, sur ${energy7.length} jours saisis.`,
     });
   }
   const water7 = health7.map((h) => h.waterGlasses).filter((x): x is number => typeof x === 'number');
@@ -154,7 +154,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
   const noSteps = active.filter((g) => !g.steps.length && g.horizon !== 'day');
   if (noSteps.length) {
     out.push({
-      id: 'goals-steps', tone: 'info', title: `${noSteps.length} objectif${noSteps.length > 1 ? 's' : ''} sans étapes`,
+      id: 'goals-steps', tone: 'info', title: `${count(noSteps.length, 'objectif')} sans étapes`,
       detail: `Décomposez « ${noSteps[0].title} » en 3 à 5 étapes concrètes : la prochaine action devient évidente.`,
       basis: 'Objectifs actifs (hors quotidiens) sans aucune étape définie.',
       action: { label: 'Mes objectifs', to: '/goals' },
@@ -166,13 +166,13 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: `goal-risk-${g.id}`, tone: 'attention', title: `« ${g.title} » arrive à échéance`,
       detail: 'Bloquez un créneau dédié cette semaine, ou décalez l\'échéance honnêtement : les deux valent mieux qu\'un objectif subi.',
       basis: `Échéance le ${fmt(g.targetDate!, 'd MMMM yyyy')}, avancement ${goalProgress(g)} %.`,
-      action: { label: 'Voir l\'objectif', to: '/goals' },
+      action: { label: 'Voir l\'objectif', to: `/goals?open=${g.id}` },
     });
   }
   const stale = active.filter((g) => Date.now() - g.updatedAt > 14 * 86400000);
   if (stale.length) {
     out.push({
-      id: 'goals-stale', tone: 'info', title: `${stale.length} objectif${stale.length > 1 ? 's' : ''} sans mouvement depuis 2 semaines`,
+      id: 'goals-stale', tone: 'info', title: `${count(stale.length, 'objectif')} sans mouvement depuis 2 semaines`,
       detail: 'Est-il toujours prioritaire ? Si oui, planifiez une étape ; sinon, archivez-le pour alléger votre attention.',
       basis: `Exemple : « ${stale[0].title} ».`,
       action: { label: 'Mes objectifs', to: '/goals' },
@@ -202,7 +202,8 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
   }
 
   const order: Record<Tone, number> = { attention: 0, info: 1, positive: 2 };
-  return out.sort((a, b) => order[a.tone] - order[b.tone]);
+  return out.sort((a, b) => order[a.tone] - order[b.tone])
+    .map((i) => ({ ...i, title: typo(i.title), detail: typo(i.detail), basis: typo(i.basis) }));
 }
 
 /* ---------- Bilan hebdomadaire ---------- */

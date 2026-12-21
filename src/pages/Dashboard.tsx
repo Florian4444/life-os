@@ -4,11 +4,13 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Check, Eye, EyeOff, GripVertical, LayoutGrid } from 'lucide-react';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BackupStrip } from '../components/backup';
 import { Page } from '../components/layout';
 import { useToast } from '../components/ui';
 import { cap, fmt, greeting } from '../lib/dates';
+import { dndFr } from '../lib/dnd';
 import { useIsMobile, useToday } from '../lib/hooks';
 import { DEFAULT_PREFS, HERO, MID_COLS, WIDGETS, packWidgets, setPrefs, usePrefs, type Prefs, type WidgetId } from '../lib/settings';
 import {
@@ -44,7 +46,9 @@ export default function Dashboard() {
   const today = useToday();
   const toast = useToast();
   const mobile = useIsMobile();
-  const [edit, setEdit] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const edit = params.has('edit');
+  const setEdit = (v: boolean) => setParams(v ? { edit: '1' } : {}, { replace: true });
   if (!prefs) return null;
   const layout = prefs.widgets;
   const heroOn = layout.some((w) => w.id === HERO && w.visible);
@@ -105,7 +109,7 @@ function Arrange({ prefs }: { prefs: Prefs }) {
           <button className="btn ghost icon" onClick={() => toggle(HERO)} aria-label={`Masquer : ${labelOf(HERO)}`} title="Masquer"><Eye size={18} /></button>
         </div>
       )}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={dndFr(shown, (id) => labelOf(id as WidgetId))}>
         <SortableContext items={shown} strategy={rectSortingStrategy}>
           <div className="widgets">{shown.map((id) => <Slot key={id} id={id} size={styles[id]} onHide={() => toggle(id)} />)}</div>
         </SortableContext>

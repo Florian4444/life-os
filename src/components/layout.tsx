@@ -15,13 +15,14 @@ import { GoalEditor, HabitEditor, TaskEditor } from './editors';
 import { LogoMark } from './icons';
 import { Modal } from './ui';
 
-export const NAV = [
-  { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
+// `short` : libellé de la barre réduite (tablette) et de la barre du bas (mobile).
+export const NAV: { to: string; label: string; short?: string; icon: typeof Search }[] = [
+  { to: '/', label: 'Tableau de bord', short: 'Accueil', icon: LayoutDashboard },
   { to: '/today', label: 'Aujourd\'hui', icon: CheckCircle2 },
   { to: '/calendar', label: 'Calendrier', icon: CalendarDays },
   { to: '/goals', label: 'Objectifs', icon: Target },
   { to: '/habits', label: 'Habitudes', icon: Flame },
-  { to: '/health', label: 'Santé & énergie', icon: HeartPulse },
+  { to: '/health', label: 'Santé & énergie', short: 'Santé', icon: HeartPulse },
   { to: '/growth', label: 'Développement', icon: BookOpen },
   { to: '/journal', label: 'Journal', icon: NotebookPen },
   { to: '/analytics', label: 'Statistiques', icon: BarChart3 },
@@ -63,13 +64,13 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
         {NAV.slice(6).map((n) => <Item key={n.to} {...n} />)}
       </nav>
       <div className="sidebar-foot">
-        <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><span className="label">Rechercher</span><span className="kbd">⌘K</span></button>
+        <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><Label long="Rechercher" /><span className="kbd">⌘K</span></button>
         <Item to="/history" label="Historique" icon={History} />
         <Item to="/settings" label="Réglages" icon={Settings} alert={backup.due ? 'Sauvegarde à faire' : undefined} />
         <div className="row theme-row">
           <button className="nav-link grow" onClick={() => prefs && setPrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
             aria-label="Changer de thème">
-            {prefs?.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}<span className="label">{prefs?.theme === 'light' ? 'Thème sombre' : 'Thème clair'}</span>
+            {prefs?.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}<Label long={prefs?.theme === 'light' ? 'Thème sombre' : 'Thème clair'} short={prefs?.theme === 'light' ? 'Sombre' : 'Clair'} />
           </button>
           {canLock && <button className="nav-link" onClick={onLock} aria-label="Verrouiller" title="Verrouiller"><Lock size={18} /></button>}
         </div>
@@ -78,10 +79,12 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
   );
 }
 
-function Item({ to, label, icon: Icon, alert }: { to: string; label: string; icon: typeof Search; alert?: string }) {
+const Label = ({ long, short = long }: { long: string; short?: string }) => <><span className="label">{long}</span><span className="label-sm">{short}</span></>;
+
+function Item({ to, label, short, icon: Icon, alert }: { to: string; label: string; short?: string; icon: typeof Search; alert?: string }) {
   return (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} title={alert ? `${label} : ${alert.toLowerCase()}` : label}>
-      <Icon size={18} /><span className="label">{label}</span>{alert && <i className="alert-dot" role="img" aria-label={alert} />}
+      <Icon size={18} /><Label long={label} short={short} />{alert && <i className="alert-dot" role="img" aria-label={alert} />}
     </NavLink>
   );
 }
@@ -97,7 +100,7 @@ export function MobileNav() {
       <nav className="mobile-nav" aria-label="Navigation">
         {main.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
-            <n.icon size={20} />{n.label === 'Tableau de bord' ? 'Accueil' : n.label}
+            <n.icon size={20} />{n.short ?? n.label}
           </NavLink>
         ))}
         <button onClick={() => setMore(true)} aria-haspopup="dialog"><MoreHorizontal size={20} />Plus{backup.due && <i className="alert-dot" role="img" aria-label="Sauvegarde à faire" />}</button>

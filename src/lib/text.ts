@@ -22,3 +22,6 @@ export function plural(n: number, singular: string, pluralForm?: string): string
 
 /** Nombre et nom accordés : `count(2, 'tâche terminée')` donne « 2 tâches terminées ». */
 export const count = (n: number, singular: string, pluralForm?: string): string => `${n} ${plural(n, singular, pluralForm)}`;
+
+/** Espaces insécables du français : « mot », 25 %, « 8 h », et devant : ; ! ? */
+export const typo = (s: string): string => s.replace(/« /g, '«\u00a0').replace(/ (?=[»%:;!?])/g, '\u00a0').replace(/(\d) (?=(?:h|min|km|€)(?![a-zà-ÿ]))/g, '$1\u00a0');

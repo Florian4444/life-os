@@ -1,17 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CalendarClock, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react';
 import { addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../db/db';
 import type { Task } from '../db/schema';
 import { TaskEditor, TaskRow } from '../components/editors';
 import { Page, useEditors } from '../components/layout';
 import { Card, Empty, Progress } from '../components/ui';
-import { cap, dayKey, fmt, fmtLong, fromKey, range } from '../lib/dates';
+import { areaColor } from '../lib/areas';
+import { cap, dayKey, durationLabel, fmt, fmtLong, fromKey, range } from '../lib/dates';
 import { useSnapshot, useToday } from '../lib/hooks';
 import { dayScores } from '../lib/stats';
 import { count } from '../lib/text';
+
+const split = (items: Task[] = []) => ({ ev: items.filter((t) => t.kind === 'event').sort((a, b) => (a.start ?? '').localeCompare(b.start ?? '')), tk: items.filter((t) => t.kind === 'task') });
 
 export default function CalendarPage() {
   const today = useToday();
@@ -33,55 +36,79 @@ export default function CalendarPage() {
   }, [s, from, to]);
   const selTasks = (byDay.get(sel) ?? []).sort((a, b) => (a.start ?? '99').localeCompare(b.start ?? '99'));
   const selScore = scores.get(sel);
+  const monthName = fmt(dayKey(month), 'MMMM');
+  const monthEvents = (s?.tasks ?? []).filter((t) => t.kind === 'event' && t.date?.startsWith(dayKey(month).slice(0, 7)))
+    .sort((a, b) => (a.date! + (a.start ?? '')).localeCompare(b.date! + (b.start ?? '')));
+  // Un jour grisé appartient au mois voisin : le choisir y emmène.
+  const pick = (d: string) => { setSel(d); setMonth(startOfMonth(fromKey(d))); };
 
   return (
     <Page title="Calendrier" sub={cap(fmt(dayKey(month), 'MMMM yyyy'))}
       add={{ label: 'Nouvelle tâche', run: () => open({ kind: 'task', defaults: { date: sel } }) }}
       toolbar={
         <div className="date-nav">
-          <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
+          <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
           <button className="btn" onClick={() => { setMonth(startOfMonth(new Date())); setSel(today); }}>Aujourd'hui</button>
-          <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Mois suivant"><ChevronRight size={16} /></button>
+          <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Mois suivant"><ChevronRight size={18} /></button>
         </div>
       }>
       <div className="split">
-        <div className="card">
-          <div className="cal">
-            {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((d) => <div className="dow" key={d}>{d}</div>)}
-            {days.map((d) => {
-              const items = byDay.get(d) ?? [];
-              const ev = items.filter((t) => t.kind === 'event');
-              const tk = items.filter((t) => t.kind === 'task');
-              const sc = scores.get(d);
-              const out = fromKey(d).getMonth() !== month.getMonth();
-              return (
-                <button key={d} className={`day ${out ? 'out' : ''} ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}`} onClick={() => setSel(d)}
-                  aria-label={`${fmtLong(d)} : ${count(ev.length, 'événement')}, ${count(tk.length, 'tâche')}`} aria-pressed={d === sel}>
-                  <div className="row between"><span className="num">{fmt(d, 'd')}</span>{journalDates?.has(d) && <NotebookPen size={11} className="faint" />}</div>
-                  {ev.slice(0, 2).map((e) => <span key={e.id} className="pill event">{e.start ? `${e.start} ` : ''}{e.title}</span>)}
-                  {tk.length > 0 && <span className="pill">{tk.filter((t) => t.done).length}/{count(tk.length, 'tâche')}</span>}
-                  {sc?.score != null && d <= today && <div className="bar"><Progress value={sc.score * 100} thin /></div>}
-                </button>
-              );
-            })}
+        <div className="col gap-16">
+          <div className="card cal-card">
+            <div className="cal">
+              {['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((d) => <div className="dow" key={d} aria-label={d}>{cap(d.slice(0, 3))}</div>)}
+              {days.map((d) => {
+                const { ev, tk } = split(byDay.get(d));
+                const sc = scores.get(d);
+                const past = sc?.score != null && d <= today;
+                const page = !!journalDates?.has(d);
+                return (
+                  <button key={d} className={`day ${fromKey(d).getMonth() !== month.getMonth() ? 'out' : ''} ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}`} onClick={() => pick(d)}
+                    aria-label={[fmtLong(d), ev.length && count(ev.length, 'événement'), tk.length && count(tk.length, 'tâche'), past && `${Math.round(sc.score * 100)} % réalisé`, page && 'page de journal'].filter(Boolean).join(', ')} aria-pressed={d === sel}>
+                    <span className="row between"><span className="num">{fmt(d, 'd')}</span>{page && <NotebookPen size={12} className="faint" aria-hidden />}</span>
+                    {ev.slice(0, 2).map((e) => <span key={e.id} className="pill" style={{ '--area': areaColor(e.area) } as CSSProperties}>{e.start ? `${e.start} ` : ''}{e.title}</span>)}
+                    {ev.length > 2 && <span className="tiny muted hide-sm">+ {count(ev.length - 2, 'autre')}</span>}
+                    {tk.length > 0 && <span className="tk">{d < today ? `${tk.filter((t) => t.done).length} sur ${tk.length}` : count(tk.length, 'tâche')}</span>}
+                    {past && <span className="bar"><Progress value={sc.score * 100} thin /></span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="legend cal-legend">
+              <span><i className="lg-bar" aria-hidden />Part des tâches et habitudes faites</span>
+              <span><i className="lg-event" aria-hidden />Événement</span>
+              <span><NotebookPen size={12} aria-hidden />Page de journal</span>
+            </div>
           </div>
         </div>
 
         <div className="col gap-16">
-          <Card title={fmtLong(sel)}>
-            {selScore?.score != null && (
+          <Card title={cap(fmt(sel, 'EEEE d MMMM'))}>
+            {selScore?.score != null && sel <= today && (
               <div className="col gap-4" style={{ marginBottom: 12 }}>
-                <div className="row between small"><span className="muted">Progression</span><span className="tabular">{Math.round(selScore.score * 100)} %</span></div>
-                <Progress value={selScore.score * 100} thin />
-                <span className="tiny faint">{selScore.tasksDone}/{selScore.tasksTotal} tâches · {selScore.habitsDone}/{selScore.habitsDue} habitudes</span>
+                <div className="row between small"><span className="muted">Réalisé</span><span className="num">{Math.round(selScore.score * 100)} %</span></div>
+                <Progress value={selScore.score * 100} thin label="Part des tâches et habitudes faites" />
+                <span className="tiny muted">{[selScore.tasksTotal && `${selScore.tasksDone} sur ${count(selScore.tasksTotal, 'tâche')}`, selScore.habitsDue && `${selScore.habitsDone} sur ${count(selScore.habitsDue, 'habitude')}`].filter(Boolean).join(' · ')}</span>
               </div>
             )}
             {selTasks.length ? <div className="list tasks">{selTasks.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
               : <Empty icon={<CalendarClock size={20} />} title="Rien de prévu ce jour" />}
-            <div className="row gap-4 mt-16 wrap">
+            <div className="row gap-8 mt-16 wrap">
               <Link to={`/today?date=${sel}`} className="btn sm">Ouvrir le planning</Link>
-              <Link to={`/journal?date=${sel}`} className="btn sm ghost"><NotebookPen size={14} />Journal</Link>
+              {sel <= today && <Link to={`/journal?date=${sel}`} className="btn sm ghost"><NotebookPen size={14} />Journal</Link>}
             </div>
+          </Card>
+          <Card title={`Événements ${/^[ao]/.test(monthName) ? 'd\'' : 'de '}${monthName}`} icon={<CalendarClock size={16} />}>
+            {monthEvents.length ? (
+              <div className="event-list">
+                {monthEvents.map((e) => (
+                  <button className={`event-line ${e.date! < today ? 'past' : ''}`} key={e.id} onClick={() => { setSel(e.date!); setEdit(e); }}>
+                    <span className="event-date"><b>{fmt(e.date!, 'd')}</b><span>{fmt(e.date!, 'EEE')}</span></span>
+                    <span className="grow"><span className="ellipsis name">{e.title}</span><span className="tiny muted row gap-4"><span className="dot" style={{ background: areaColor(e.area) }} />{e.start ? `${e.start}, ` : ''}{durationLabel(e.duration)}</span></span>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="small muted">Aucun événement ce mois-ci.</p>}
           </Card>
         </div>
       </div>

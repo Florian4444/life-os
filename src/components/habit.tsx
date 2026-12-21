@@ -3,8 +3,7 @@ import { useState } from 'react';
 import type { Habit } from '../db/schema';
 import { toggleHabit } from '../db/repo';
 import { range, weekStart } from '../lib/dates';
-import { currentStreak } from '../lib/habits';
-import { count } from '../lib/text';
+import { currentStreak, streakUnit } from '../lib/habits';
 import { HabitIcon } from './icons';
 import { CheckBox, useToast } from './ui';
 
@@ -17,7 +16,7 @@ export function HabitTile({ habit: h, done, today }: { habit: Habit; done: Set<s
   // Habitude « n fois par semaine » : ce qui compte est l'avancée de la semaine, pas la journée.
   const f = h.frequency;
   const week = f.type === 'weekly' ? range(weekStart(today), today).filter((d) => done.has(d)).length : 0;
-  const sub = f.type === 'weekly' ? `${week} sur ${f.times} cette semaine` : streak > 0 ? `${count(streak, 'jour')} d'affilée` : null;
+  const sub = f.type === 'weekly' ? `${week} sur ${f.times} cette semaine` : streak > 0 ? `${streak} ${streakUnit(h, streak)} d'affilée` : null;
   return (
     <button type="button" className={`habit-tile ${on ? 'on' : ''} ${pop ? 'pop' : ''}`} aria-pressed={on}
       onClick={async () => { setPop(!on); await toggleHabit(h, today); if (!on) toast(`${h.name} : fait`, { label: 'Annuler', run: () => toggleHabit(h, today) }); }}>

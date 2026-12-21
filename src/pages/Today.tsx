@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  AlertTriangle, ArrowRight, CalendarArrowUp, ChevronLeft, ChevronRight, Clock, CornerDownLeft, GripVertical, Inbox, Lightbulb, ListTodo, Wand2,
+  AlertTriangle, ArrowRight, CalendarArrowUp, Clock, CornerDownLeft, GripVertical, Inbox, Lightbulb, ListTodo, Wand2,
 } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -13,13 +13,14 @@ import { db } from '../db/db';
 import type { Task } from '../db/schema';
 import { createTask, reorderTasks, updateTask } from '../db/repo';
 import { TaskEditor, TaskRow } from '../components/editors';
-import { DatePicker } from '../components/controls';
+import { DayNav } from '../components/controls';
 import { Page } from '../components/layout';
 import { Card, Empty, Modal, Progress, useToast } from '../components/ui';
 import {
   cap, durationLabel, fmt, nowMinutes, shiftKey, toHHMM, toMinutes,
 } from '../lib/dates';
 import { areaColor } from '../lib/areas';
+import { dndFr } from '../lib/dnd';
 import { dayLoad, overlaps, planDay } from '../lib/planner';
 import { useIsMobile, useJustDone, useToday } from '../lib/hooks';
 import { usePrefs } from '../lib/settings';
@@ -98,7 +99,7 @@ export default function Today() {
   if (!suggestions.length && todo.length) suggestions.push({ icon: Lightbulb, text: 'Commencez par la tâche la plus importante avant d\'ouvrir vos messages.' });
 
   const list = listed.length ? (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={dndFr(todo.map((t) => t.id), (id) => todo.find((t) => t.id === id)?.title ?? '')}>
       <SortableContext items={listed.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div className="list tasks">
           {listed.map((t) => (
@@ -114,12 +115,7 @@ export default function Today() {
     <Page title={isToday ? 'Aujourd\'hui' : cap(fmt(date, 'EEEE d MMMM'))} 
       add={{ label: 'Nouvelle tâche', run: () => setAdding({ date }) }}
       toolbar={
-        <div className="date-nav">
-          <button className="btn icon" onClick={() => setDate(shiftKey(date, -1))} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
-          <DatePicker compact label="Jour affiché" value={date} onChange={(d) => d && setDate(d)} />
-          <button className="btn icon" onClick={() => setDate(shiftKey(date, 1))} aria-label="Jour suivant"><ChevronRight size={18} /></button>
-          {!isToday && <button className="btn" onClick={() => setDate(today)}>Aujourd'hui</button>}
-        </div>
+        <DayNav date={date} today={today} onChange={setDate} />
       }>
       <section className="day-bar" aria-label="Résumé de la journée">
         <div className="day-main">

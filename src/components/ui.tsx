@@ -1,4 +1,4 @@
-import { Check, Minus, Plus, X } from 'lucide-react';
+import { Check, Minus, Plus, Search, Star, X } from 'lucide-react';
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
 } from 'react';
@@ -38,6 +38,22 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   );
 }
 
+/** Chiffres clés d'une page : une seule surface, séparée par des filets. */
+export function Stats({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return (
+    <dl className="card stats">
+      {items.map((x) => (
+        <div className="stat" key={x.label}><dt className="label">{x.label}</dt><dd className="value">{x.value}</dd>{x.hint && <dd className="hint">{x.hint}</dd>}</div>
+      ))}
+    </dl>
+  );
+}
+
+/** Note sur 5, en étoiles. */
+export function Stars({ value }: { value: number }) {
+  return <span className="stars" role="img" aria-label={`Note : ${value} sur 5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} fill={n <= value ? 'currentColor' : 'none'} className={n <= value ? 'on' : ''} />)}</span>;
+}
+
 /* ---------- Contrôles ---------- */
 
 /** Case dessinée seule (décorative), pour les tuiles qui sont elles-mêmes des boutons. */
@@ -72,14 +88,38 @@ export function Seg<T extends string | number>({ value, options, onChange, label
   );
 }
 
-export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+/** Onglets : un seul arrêt de tabulation, puis les flèches. */
+export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Sur mobile la rangée défile : l'onglet choisi reste visible.
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('.on');
+    if (el && ref.current) ref.current.scrollLeft = el.offsetLeft - (ref.current.clientWidth - el.offsetWidth) / 2;
+  }, [value]);
+  const move = (step: number) => {
+    const i = (options.findIndex((o) => o.id === value) + step + options.length) % options.length;
+    onChange(options[i].id);
+    ref.current?.querySelectorAll('button')[i]?.focus();
+  };
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" aria-label={label} ref={ref} onKeyDown={(e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+    }}>
       {options.map((o) => (
-        <button key={o.id} role="tab" aria-selected={o.id === value} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>
+        <button key={o.id} role="tab" aria-selected={o.id === value} tabIndex={o.id === value ? 0 : -1} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+export function SearchField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <div className="input search">
+      <Search size={16} className="faint" aria-hidden />
+      <input type="search" placeholder="Rechercher…" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} />
     </div>
   );
 }
@@ -94,8 +134,9 @@ export function Progress({ value, thin, color, label }: { value: number; thin?: 
 }
 
 /** Échelle de 1 à 5. Flèches pour choisir au clavier ; un second appui sur la valeur choisie l'efface. */
-export function Rating({ value, onChange, kind = 'mood', labels = MOOD_LABELS, label }: {
+export function Rating({ value, onChange, kind = 'mood', labels = MOOD_LABELS, label, bare }: {
   value: number | null | undefined; onChange: (v: number | null) => void; kind?: 'mood' | 'energy'; labels?: string[]; label: string;
+  bare?: boolean; // sans le libellé de la valeur, quand il est affiché ailleurs
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const Icon = kind === 'energy' ? EnergyIcon : FaceIcon;
@@ -117,20 +158,21 @@ export function Rating({ value, onChange, kind = 'mood', labels = MOOD_LABELS, l
           </button>
         ))}
       </div>
-      <span className={`small rating-value ${value ? '' : 'faint'}`}>{value ? labels[value - 1] : 'Non renseigné'}</span>
+      {!bare && <span className={`small rating-value ${value ? '' : 'faint'}`}>{value ? labels[value - 1] : 'Non renseigné'}</span>}
     </div>
   );
 }
 
-export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, format, start }: {
+export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, format, start, label }: {
   value: number | null | undefined; onChange: (v: number) => void; step?: number; min?: number; max?: number; format?: (v: number) => string;
   start?: number; // valeur proposée au premier clic quand rien n'est saisi
+  label?: string;
 }) {
   const v = value ?? (start !== undefined ? start - step : 0);
   return (
-    <div className="stepper">
+    <div className="stepper" role="group" aria-label={label}>
       <button type="button" aria-label="Diminuer" onClick={() => onChange(Math.max(min, value == null && start !== undefined ? start : +(v - step).toFixed(2)))}><Minus size={14} /></button>
-      <span className="v">{value == null ? '–' : format ? format(v) : v}</span>
+      <span className="v" aria-live="polite">{value == null ? '–' : format ? format(v) : v}</span>
       <button type="button" aria-label="Augmenter" onClick={() => onChange(Math.min(max, +(v + step).toFixed(2)))}><Plus size={14} /></button>
     </div>
   );
@@ -153,6 +195,16 @@ export function Field({ label, children, group }: { label: string; children: Rea
   return group
     ? <div className="field" role="group" aria-label={label}><span>{label}</span>{children}</div>
     : <label className="field"><span>{label}</span>{children}</label>;
+}
+
+/** Saisie libre enregistrée toute seule. Le jour (`scope`) voyage avec la valeur : rien n'est écrit sur le mauvais jour. */
+export function AutoText({ value, scope, onSave, placeholder, label, multiline }: {
+  value: string; scope: string; onSave: (scope: string, v: string) => void; placeholder?: string; label: string; multiline?: boolean;
+}) {
+  const [v, setV] = useState(value);
+  const save = useDebouncedSave((x: { scope: string; v: string }) => onSave(x.scope, x.v), 500, scope);
+  const props = { placeholder, 'aria-label': label, value: v, onChange: (e: { target: { value: string } }) => { setV(e.target.value); save({ scope, v: e.target.value }); } };
+  return multiline ? <textarea className="textarea" {...props} /> : <input className="input" {...props} />;
 }
 
 /* ---------- Modale ---------- */
@@ -237,14 +289,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Enregistrement différé (saisie libre) : écrit 500 ms après la dernière frappe. */
-export function useDebouncedSave<T>(save: (v: T) => void, delay = 500) {
+/**
+ * Enregistrement différé (saisie libre) : écrit 500 ms après la dernière frappe, et tout de suite si l'on change
+ * de jour (`scope`), de page ou d'onglet, pour ne jamais perdre les derniers mots.
+ * La valeur doit contenir tout ce qu'il faut pour l'enregistrer (le jour concerné, par exemple).
+ */
+export function useDebouncedSave<T>(save: (v: T) => void, delay = 500, scope?: unknown) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<{ v: T } | null>(null);
   const latest = useRef(save);
   latest.current = save;
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  return useCallback((v: T) => {
+  const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => latest.current(v), delay);
-  }, [delay]);
+    const p = pending.current;
+    pending.current = null;
+    if (p) latest.current(p.v);
+  }, []);
+  useEffect(() => flush, [flush, scope]);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', flush);
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', flush); };
+  }, [flush]);
+  return useCallback((v: T) => {
+    pending.current = { v };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, delay);
+  }, [delay, flush]);
 }

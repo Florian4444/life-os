@@ -1,5 +1,6 @@
 import type { DayKey, Habit } from '../db/schema';
 import { dayKey, isoDay, range, shiftKey, todayKey, weekStart } from './dates';
+import { plural } from './text';
 
 // Logique pure des habitudes : échéances, séries, taux de régularité. Testée dans tests/habits.test.ts.
 
@@ -13,9 +14,19 @@ export function frequencyLabel(habit: Pick<Habit, 'frequency'>): string {
   const f = habit.frequency;
   if (f.type === 'daily') return 'Tous les jours';
   if (f.type === 'weekly') return `${f.times} fois par semaine`;
-  const names = ['', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+  const names = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   if (f.days.length === 5 && [1, 2, 3, 4, 5].every((d) => f.days.includes(d))) return 'En semaine';
-  return [...f.days].sort().map((d) => names[d]).join(', ');
+  if (f.days.length === 1) return `Le ${names[f.days[0]]}`;
+  const list = [...f.days].sort().map((d) => names[d].slice(0, 3)).join(', ');
+  return list.charAt(0).toUpperCase() + list.slice(1);
+}
+
+/** Ce que compte une série : des jours, des semaines, ou des fois quand seuls certains jours sont prévus. */
+export function streakUnit(habit: Pick<Habit, 'frequency'>, n: number): string {
+  const f = habit.frequency;
+  if (f.type === 'daily') return plural(n, 'jour');
+  if (f.type === 'weekly' || f.days.length === 1) return plural(n, 'semaine');
+  return 'fois';
 }
 
 const startKey = (habit: Pick<Habit, 'createdAt'>): DayKey => dayKey(new Date(habit.createdAt));

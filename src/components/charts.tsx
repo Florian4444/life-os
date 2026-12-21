@@ -38,7 +38,7 @@ export function BarChart({ data, height = 180, format = (v) => String(v), color 
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth<HTMLDivElement>(W0);
-  const pad = { l: 46, r: reference ? 50 : 8, t: 10, b: 24 };
+  const pad = { l: 52, r: reference ? 50 : 8, t: 10, b: 24 };
   const top = niceMax(max ?? Math.max(1, reference?.value ?? 0, ...data.map((d) => d.value ?? 0)));
   const iw = W - pad.l - pad.r;
   const ih = height - pad.t - pad.b;
@@ -103,7 +103,7 @@ export function LineChart({ labels, fullLabels, series, height = 180, format = (
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const [box, W] = useWidth<HTMLDivElement>(W0);
-  const pad = { l: 46, r: reference ? 50 : 14, t: 12, b: 24 };
+  const pad = { l: 52, r: reference ? 50 : 14, t: 12, b: 24 };
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   const top = max ?? niceMax(Math.max(1, reference?.value ?? 0, ...all));
   const iw = W - pad.l - pad.r;
