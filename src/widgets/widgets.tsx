@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, Droplets, Flame, Hourglass, Moon, NotebookPen, Plus, Repeat, Target, TrendingUp,
+  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Droplets, Flame, Hourglass, Moon, NotebookPen, Plus, Repeat, Target, TrendingUp,
 } from 'lucide-react';
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -21,10 +21,10 @@ import { useIsMobile, useJustDone, useNow, useSnapshot, useToday } from '../lib/
 import { nextAction, type NextAction } from '../lib/planner';
 import { usePrefs } from '../lib/settings';
 import { activeDays, dayScore, dayScores, doneByHabit, regularityStreak } from '../lib/stats';
-import { count, plural } from '../lib/text';
+import { count, dec, plural } from '../lib/text';
+import { CHECKIN_ITEMS, checkinLeft } from '../lib/checkin';
 import type { Task } from '../db/schema';
 
-const dec = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 /* ---------- Carte du tableau de bord ---------- */
 
@@ -129,6 +129,26 @@ function Part({ label, done, total }: { label: string; done: number; total: numb
       <div className="row between small"><span className="muted">{label}</span><span className="tabular">{total ? `${done} sur ${total}` : '–'}</span></div>
       <Progress value={total ? (done / total) * 100 : 0} thin label={label} />
     </div>
+  );
+}
+
+/* ---------- Point du jour ---------- */
+
+/** Une ligne qui mène à l'unique écran de saisie et dit ce qui n'est pas encore noté. */
+export function CheckinStrip() {
+  const today = useToday();
+  const left = useLiveQuery(async () => checkinLeft(await db.health.get(today), await db.journal.get(today)), [today]);
+  if (!left) return <div className="checkin-strip" />;
+  const all = !left.length;
+  return (
+    <section className="checkin-strip" aria-label="Point du jour">
+      <span className={`mark ${all ? 'on' : ''}`} aria-hidden>{all ? <Check size={18} /> : <ClipboardCheck size={18} />}</span>
+      <span className="grow">
+        <strong>Point du jour</strong>
+        <span className="small muted">{all ? 'Tout est noté pour aujourd\'hui.' : left.length === CHECKIN_ITEMS ? 'Tout noter au même endroit, en quelques gestes.' : `Pas encore noté : ${left.join(', ')}.`}</span>
+      </span>
+      <Link className="btn" to="/checkin">{all ? 'Revoir' : left.length === CHECKIN_ITEMS ? 'Commencer' : 'Continuer'}</Link>
+    </section>
   );
 }
 
@@ -240,7 +260,7 @@ export function WellbeingWidget() {
   const water = entry?.waterGlasses ?? null;
   const goal = prefs?.goals.water ?? 8;
   return (
-    <WidgetCard title="Sommeil et hydratation" icon={<Moon size={16} />} link={{ to: '/health', label: 'Saisir' }}
+    <WidgetCard title="Sommeil et hydratation" icon={<Moon size={16} />} link={{ to: '/checkin', label: 'Saisir' }}
       summary={[sleep !== null && `${dec(sleep)} h`, water !== null && count(water, 'verre')].filter(Boolean).join(' · ') || 'À saisir'}>
       <div className="duo">
         <div className="stat">

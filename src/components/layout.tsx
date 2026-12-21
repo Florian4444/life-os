@@ -1,6 +1,6 @@
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, Earth, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
-  NotebookPen, Plus, Search, Settings, Sun, Target, Zap,
+  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
+  NotebookPen, Plus, Search, Settings, Sun, Target,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,6 +19,7 @@ import { Modal } from './ui';
 export const NAV: { to: string; label: string; short?: string; icon: typeof Search }[] = [
   { to: '/', label: 'Tableau de bord', short: 'Accueil', icon: LayoutDashboard },
   { to: '/today', label: 'Aujourd\'hui', icon: CheckCircle2 },
+  { to: '/checkin', label: 'Point du jour', icon: ClipboardCheck },
   { to: '/calendar', label: 'Calendrier', icon: CalendarDays },
   { to: '/goals', label: 'Objectifs', icon: Target },
   { to: '/habits', label: 'Habitudes', icon: Flame },
@@ -58,11 +59,11 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
     <aside className="sidebar">
       <div className="brand"><LogoMark /><span>Life OS</span></div>
       <nav className="col gap-4" aria-label="Navigation principale">
-        {NAV.slice(0, 2).map((n) => <Item key={n.to} {...n} />)}
+        {NAV.slice(0, 3).map((n) => <Item key={n.to} {...n} />)}
         <div className="nav-section">Piloter</div>
-        {NAV.slice(2, 6).map((n) => <Item key={n.to} {...n} />)}
+        {NAV.slice(3, 7).map((n) => <Item key={n.to} {...n} />)}
         <div className="nav-section">Grandir</div>
-        {NAV.slice(6).map((n) => <Item key={n.to} {...n} />)}
+        {NAV.slice(7).map((n) => <Item key={n.to} {...n} />)}
       </nav>
       <div className="sidebar-foot">
         <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><Label long="Rechercher" /><span className="kbd">⌘K</span></button>
@@ -94,7 +95,7 @@ export function MobileNav() {
   const [more, setMore] = useState(false);
   const loc = useLocation();
   const backup = useBackupReminder();
-  const main = [NAV[0], NAV[1], NAV[4], NAV[7]];
+  const main = NAV.filter((n) => ['/', '/today', '/checkin', '/journal'].includes(n.to));
   useEffect(() => setMore(false), [loc.pathname]);
   return (
     <>
@@ -141,7 +142,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { label: 'Nouvel objectif', icon: Target, run: () => open({ kind: 'goal' }) },
     { label: 'Nouvelle habitude', icon: Flame, run: () => open({ kind: 'habit' }) },
     { label: 'Écrire dans le journal', icon: NotebookPen, run: () => nav('/journal') },
-    { label: 'Saisir sommeil et énergie', icon: Zap, run: () => nav('/health') },
+    { label: 'Faire le point du jour : sommeil, humeur, habitudes', icon: ClipboardCheck, run: () => nav('/checkin') },
     { label: 'Marquer un pays visité', icon: Earth, run: () => nav('/travel') },
     ...NAV.map((n) => ({ label: `Aller à : ${n.label}`, icon: n.icon, run: () => nav(n.to) })),
   ], [nav, open]);

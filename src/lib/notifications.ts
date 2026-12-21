@@ -55,7 +55,7 @@ export async function checkReminders(): Promise<void> {
     await fire('planning', 'Planifier ma journée', count ? `${count} ${count > 1 ? 'éléments prévus' : 'élément prévu'} aujourd'hui.` : 'Rien de prévu pour l\'instant : définissez vos 3 priorités.');
   }
   if (n.journal && inWindow(toMinutes(n.journal), now)) {
-    await fire('journal', 'Bilan de la journée', 'Trois minutes pour noter une réussite, un apprentissage et la priorité de demain.');
+    await fire('journal', 'Point du jour', 'Sommeil, humeur, habitudes, quelques mots : tout se note au même endroit.');
   }
   if (n.habits) {
     const habits = await db.habits.filter((h) => !h.archived && !!h.reminderTime).toArray();

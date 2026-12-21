@@ -877,6 +877,16 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .time-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @media (max-width: 760px) { .measure.wide { flex-wrap: wrap; gap: 8px 12px; } .measure.wide .measure-text { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .measure.wide .rating-wrap { width: 100%; } .measure.wide .rating { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; } .measure.wide .rating button { width: auto; } .measure.sub { padding-bottom: 12px; } .measure.sub .measure-icon { display: none; } .measure-texts { grid-template-columns: 1fr; } }
 
+/* Point du jour */
+.checkin-intro { margin-bottom: 16px; }
+.split.checkin { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+@media (max-width: 760px) { .split.checkin { grid-template-columns: minmax(0, 1fr); } .checkin-intro { font-size: 13.5px; margin-bottom: 12px; } }
+.checkin-words .textarea { min-height: 120px; font-size: 16px; line-height: 1.55; }
+.checkin-strip { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 16px; margin-bottom: 16px; border-radius: 16px; background: var(--surface-1); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.checkin-strip strong { display: block; font-weight: 600; } .checkin-strip .grow { min-width: 0; }
+.checkin-strip .mark { width: 38px; height: 38px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 760px) { .checkin-strip { gap: 12px; padding: 12px; margin-bottom: 12px; } }
+
 /* Journal */
 .journal-paper { min-height: 420px; }
 .journal-mood { display: flex; flex-wrap: wrap; gap: 14px 40px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }

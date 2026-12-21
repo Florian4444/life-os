@@ -9,6 +9,7 @@ import { checkReminders } from './lib/notifications';
 import { requestPersistence } from './lib/security';
 import { setPrefs, usePrefs } from './lib/settings';
 import Dashboard from './pages/Dashboard';
+import Checkin from './pages/Checkin';
 import Today from './pages/Today';
 
 // Pages secondaires chargées à la demande : démarrage plus rapide.
@@ -113,6 +114,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/today" element={<Today />} />
+            <Route path="/checkin" element={<Checkin />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/habits" element={<Habits />} />

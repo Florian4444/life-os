@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/db';
 import { deleteJournal, saveHealth, saveJournal, saveMood } from '../src/db/repo';
 import { wipeAll } from '../src/db/backup';
+import { CHECKIN_ITEMS, checkinLeft } from '../src/lib/checkin';
 import { dayMood, withJournalMoods } from '../src/lib/mood';
 
 const D = '2026-05-04';
@@ -53,5 +54,20 @@ describe('humeur du jour', () => {
     await saveJournal(D, { content: 'Autre', mood: 1 });
     await deleteJournal(D);
     expect(await mood()).toBe(2);
+  });
+});
+
+describe('point du jour', () => {
+  beforeEach(() => wipeAll());
+  const left = async () => checkinLeft(await db.health.get(D), await db.journal.get(D));
+
+  it('dit ce qui n\'est pas encore noté, d\'où que vienne la réponse', async () => {
+    expect(await left()).toHaveLength(CHECKIN_ITEMS);
+    await saveHealth(D, { sleepHours: 7, waterGlasses: 0 });
+    await saveJournal(D, { mood: 3, wins: 'Rapport bouclé' });
+    expect(await left()).toEqual(['énergie', 'activité']);
+    await saveJournal(D, { wins: '  ' });
+    await saveMood(D, null);
+    expect(await left()).toEqual(['énergie', 'humeur', 'activité', 'quelques mots']);
   });
 });

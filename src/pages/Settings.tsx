@@ -121,7 +121,7 @@ export default function SettingsPage() {
               {perm === 'denied' && <p className="tiny" style={{ color: 'var(--critical)' }}>Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du navigateur.</p>}
               <div className="grid grid-2 keep">
                 <Field label="Planifier ma journée"><TimePicker label="Planifier ma journée" clearable value={prefs.notifications.planning} onChange={(planning) => setPrefs({ notifications: { ...prefs.notifications, planning } })} /></Field>
-                <Field label="Bilan du soir"><TimePicker label="Bilan du soir" clearable value={prefs.notifications.journal} onChange={(journal) => setPrefs({ notifications: { ...prefs.notifications, journal } })} /></Field>
+                <Field label="Point du jour"><TimePicker label="Point du jour" clearable value={prefs.notifications.journal} onChange={(journal) => setPrefs({ notifications: { ...prefs.notifications, journal } })} /></Field>
               </div>
               <Switch on={prefs.notifications.habits} onChange={(habits) => setPrefs({ notifications: { ...prefs.notifications, habits } })} hint="À l'heure choisie sur chaque habitude">Habitudes</Switch>
               <Switch on={prefs.notifications.tasks} onChange={(tasks) => setPrefs({ notifications: { ...prefs.notifications, tasks } })}>Tâches et événements</Switch>

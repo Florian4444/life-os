@@ -1,19 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, Clock, Droplets, Moon, Smile, Trash2, Zap, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { db } from '../db/db';
 import type { AreaId } from '../db/schema';
-import { addTimeLog, deleteTimeLog, saveHealth, saveMood } from '../db/repo';
+import { addTimeLog, deleteTimeLog } from '../db/repo';
 import { Page } from '../components/layout';
 import { BarChart, ChartCard, Legend, LineChart, SegBar } from '../components/charts';
 import { DayNav, NumberField } from '../components/controls';
-import { ENERGY_LABELS, MOOD_LABELS, SLEEP_LABELS } from '../components/icons';
-import { AreaSelect, AutoText, Card, Empty, Field, Rating, Seg, Stats, Stepper, useToast } from '../components/ui';
+import { DayMeasures } from '../components/measures';
+import { AreaSelect, Card, Empty, Field, Seg, Stats, useToast } from '../components/ui';
 import { AREAS, areaColor, areaLabel } from '../lib/areas';
 import { cap, durationLabel, fmt, fmtLong, fmtShort, lastDays } from '../lib/dates';
 import { useIsMobile, useToday } from '../lib/hooks';
-import { dayMood, withJournalMoods } from '../lib/mood';
+import { withJournalMoods } from '../lib/mood';
 import { usePrefs } from '../lib/settings';
 import { mean, timeByArea } from '../lib/stats';
 import { count, plural } from '../lib/text';
@@ -33,13 +33,11 @@ export default function Health() {
   const date = picked ?? today;
   const [period, setPeriod] = useState<7 | 30 | 90>(30);
   const [chart, setChart] = useState<ChartId>(params.get('chart') === 'mood' ? 'mood' : 'sleep');
-  const loaded = useLiveQuery(async () => {
-    const [entry, page] = await Promise.all([db.health.get(date), db.journal.get(date)]);
-    return { date, entry, mood: dayMood(entry, page) };
-  }, [date]);
   const all = useLiveQuery(async () => withJournalMoods(await db.health.toArray(), await db.journal.toArray()), []);
   const timeLogs = useLiveQuery(() => db.timeLogs.toArray(), []);
-  const shown = !!(prefs && all && timeLogs);
+  // La saisie du jour, plus haut dans la page, doit être affichée : sinon elle repousserait le graphique.
+  const [measured, setMeasured] = useState(false);
+  const shown = !!(prefs && all && timeLogs) && measured;
   // Arrivée depuis le Journal : on se place directement sur le graphique de l'humeur.
   const target = params.get('chart');
   useEffect(() => {
@@ -50,9 +48,6 @@ export default function Health() {
     setParams({}, { replace: true });
   }, [shown, target]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!prefs || !all || !timeLogs) return null;
-  const ready = loaded?.date === date;
-  const entry = ready ? loaded.entry : undefined;
-  const mood = ready ? loaded.mood : null;
 
   const days = lastDays(period, today);
   const by = new Map(all.map((h) => [h.date, h]));
@@ -62,8 +57,6 @@ export default function Health() {
   const nights = inPeriod.filter((h) => h.sleepHours != null).length;
   const active = inPeriod.filter((h) => h.activityMinutes != null);
   const dist = timeByArea(timeLogs, days[0], today);
-  const set = (p: Parameters<typeof saveHealth>[1]) => saveHealth(date, p);
-  const water = entry?.waterGlasses ?? null;
   const goals = prefs.goals;
 
   const charts: Record<ChartId, ReactNode> = {
@@ -92,37 +85,11 @@ export default function Health() {
   };
 
   return (
-    <Page title="Santé & énergie" sub={mobile ? undefined : 'Quelques secondes de saisie par jour'} add={null}
+    <Page title="Santé & énergie" sub={mobile ? undefined : 'Vos mesures et leur évolution'} add={null}
       toolbar={<DayNav date={date} today={today} max={today} onChange={(d) => setPicked(d === today ? null : d)} />}>
       <div className="split">
         <Card title={date === today ? 'Aujourd\'hui' : cap(fmt(date, 'EEEE d MMMM'))}>
-          <div className="measures">
-            <Measure icon={Moon} label="Sommeil" hint={`Objectif : ${num(goals.sleep)} h`}>
-              <Stepper label="Sommeil" value={entry?.sleepHours} start={goals.sleep} step={0.5} max={16} format={(v) => `${num(v)} h`} onChange={(sleepHours) => set({ sleepHours })} />
-            </Measure>
-            <Measure wide label="Qualité du sommeil" hint={level(entry?.sleepQuality, SLEEP_LABELS)}>
-              <Rating bare label="Qualité du sommeil" value={entry?.sleepQuality} labels={SLEEP_LABELS} onChange={(sleepQuality) => set({ sleepQuality })} />
-            </Measure>
-            <Measure wide icon={Zap} label="Énergie" hint={level(entry?.energy, ENERGY_LABELS)}>
-              <Rating bare kind="energy" label="Énergie" value={entry?.energy} labels={ENERGY_LABELS} onChange={(energy) => set({ energy })} />
-            </Measure>
-            <Measure wide icon={Smile} label="Humeur" hint={level(mood, MOOD_LABELS)}>
-              <Rating bare label="Humeur" value={mood} labels={MOOD_LABELS} onChange={(m) => saveMood(date, m)} />
-            </Measure>
-            <Measure icon={Droplets} label="Eau" hint={<><span>Objectif : {count(goals.water, 'verre')} de 25 cl</span>
-              <span className="glasses" aria-hidden>{Array.from({ length: Math.max(goals.water, water ?? 0) }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</span></>}>
-              <Stepper label="Verres d'eau" value={water} start={1} max={40} format={(v) => count(v, 'verre')} onChange={(waterGlasses) => set({ waterGlasses })} />
-            </Measure>
-            <Measure icon={Activity} label="Activité" hint={`Objectif : ${goals.activity} min`}>
-              <Stepper label="Activité physique" value={entry?.activityMinutes} start={goals.activity} step={5} max={600} format={(v) => `${v} min`} onChange={(activityMinutes) => set({ activityMinutes })} />
-            </Measure>
-            {ready && (
-              <div className="measure-texts" key={date}>
-                <AutoText scope={date} label="Type d'activité" placeholder="Type d'activité (marche, yoga…)" value={entry?.activityType ?? ''} onSave={(d, activityType) => saveHealth(d, { activityType })} />
-                <AutoText scope={date} label="Note du jour" placeholder="Note : douleurs, stress, contexte…" value={entry?.note ?? ''} onSave={(d, note) => saveHealth(d, { note })} />
-              </div>
-            )}
-          </div>
+          <DayMeasures date={date} onReady={() => setMeasured(true)} />
           <p className="tiny faint mt-16">Tout s'enregistre au fur et à mesure.</p>
         </Card>
         <TimeSpent date={date} logs={timeLogs.filter((l) => l.date === date)} />
@@ -157,19 +124,6 @@ export default function Health() {
         </ChartCard>
       </div>
     </Page>
-  );
-}
-
-const level = (v: number | null | undefined, labels: string[]) => (v ? <span className="set">{labels[v - 1]}</span> : 'Non renseigné');
-
-/** Une mesure : intitulé et précision à gauche, réglage à droite (dessous sur mobile pour les échelles, `wide`). */
-function Measure({ icon: Icon, label, hint, wide, children }: { icon?: LucideIcon; label: string; hint?: ReactNode; wide?: boolean; children: ReactNode }) {
-  return (
-    <div className={`measure ${wide ? 'wide' : ''} ${Icon ? '' : 'sub'}`}>
-      <span className="measure-icon" aria-hidden>{Icon && <Icon size={18} />}</span>
-      <div className="measure-text"><span className="name">{label}</span><span className="tiny muted">{hint}</span></div>
-      {children}
-    </div>
   );
 }
 

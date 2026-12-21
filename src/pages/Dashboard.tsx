@@ -14,7 +14,7 @@ import { dndFr } from '../lib/dnd';
 import { useIsMobile, useToday } from '../lib/hooks';
 import { DEFAULT_PREFS, HERO, MID_COLS, WIDGETS, packWidgets, setPrefs, usePrefs, type Prefs, type WidgetId } from '../lib/settings';
 import {
-  CoachWidget, DayHero, EventsWidget, FoldCtx, GoalsWidget, HabitsWidget, JournalWidget, StreakWidget, TasksWidget, WeekWidget, WellbeingWidget,
+  CheckinStrip, CoachWidget, DayHero, EventsWidget, FoldCtx, GoalsWidget, HabitsWidget, JournalWidget, StreakWidget, TasksWidget, WeekWidget, WellbeingWidget,
 } from '../widgets/widgets';
 
 const RENDER: Record<WidgetId, () => ReactNode> = {
@@ -68,6 +68,7 @@ export default function Dashboard() {
         <>
           <BackupStrip />
           {heroOn && RENDER[HERO]()}
+          <CheckinStrip />
           <div className="widgets">
             {ids.map((id, i) => (
               <div key={id} className="widget" style={styles[id]}>

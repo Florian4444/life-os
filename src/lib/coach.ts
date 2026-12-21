@@ -38,7 +38,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: 'coverage', tone: 'info', title: 'Pas encore assez de données pour une analyse fiable',
       detail: "Je n'analyse que ce que vous enregistrez ici. Cochez vos habitudes, terminez des tâches et renseignez sommeil et énergie quelques jours : les conseils apparaîtront d'eux-mêmes.",
       basis: `${count(cov.active, 'jour')} avec des données sur les 14 derniers.`,
-      action: { label: 'Saisir ma journée', to: '/health' },
+      action: { label: 'Saisir ma journée', to: '/checkin' },
     });
   }
 
@@ -194,10 +194,10 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
   const j7 = s.journal.filter((j) => week.includes(j.date) && (j.content || j.wins || j.lessons)).length;
   if (cov.active >= 3 && j7 <= 1) {
     out.push({
-      id: 'journal', tone: 'info', title: 'Prenez 3 minutes pour votre bilan du soir',
-      detail: 'Trois lignes suffisent : une réussite, un apprentissage, une priorité pour demain.',
+      id: 'journal', tone: 'info', title: 'Notez quelques mots sur vos journées',
+      detail: 'Une phrase suffit, dans le Point du jour, avec le reste de vos saisies.',
       basis: `${j7 ? count(j7, 'page') : 'Aucune page'} de journal ces 7 derniers jours.`,
-      action: { label: 'Ouvrir le journal', to: '/journal' },
+      action: { label: 'Faire le point du jour', to: '/checkin' },
     });
   }
 

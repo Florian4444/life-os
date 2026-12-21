@@ -66,7 +66,7 @@ export interface Prefs {
   notifications: {
     enabled: boolean;
     planning: string | null; // rappel de planification du matin
-    journal: string | null; // rappel du bilan du soir
+    journal: string | null; // rappel du point du jour
     habits: boolean; // rappels définis sur chaque habitude
     tasks: boolean; // rappels définis sur chaque tâche ou événement
   };
