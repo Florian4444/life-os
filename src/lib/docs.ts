@@ -13,7 +13,10 @@ export interface TableBlock { id: string; type: 'table'; cols: string[]; rows: s
 export interface DiagramBlock { id: string; type: 'diagram'; dir: 'TB' | 'LR'; nodes: DiagramNode[]; links: DiagramLink[] }
 export type Block = HeadingBlock | TextBlock | TableBlock | DiagramBlock;
 
-export interface Doc { id: string; title: string; blocks: Block[]; createdAt: number; updatedAt: number }
+/** Légende des schémas d'un document : couleur, `solid`, `dashed` ou symbole placé devant un nom → signification. */
+export type Legend = Record<string, string>;
+
+export interface Doc { id: string; title: string; blocks: Block[]; legend?: Legend; createdAt: number; updatedAt: number }
 
 export const NODE_COLORS: { id: NodeColor; label: string }[] = [
   { id: 'blue', label: 'Bleu' }, { id: 'violet', label: 'Violet' }, { id: 'orange', label: 'Orange' },
@@ -33,11 +36,11 @@ export const isBlank = (d: Doc): boolean => !d.title.trim() && !d.blocks.length;
 
 /** Tout le texte d'un document, pour la recherche et les extraits. */
 export function docText(d: Doc): string {
-  return d.blocks.flatMap((b) => {
+  return [...d.blocks.flatMap((b) => {
     if (b.type === 'table') return [...b.cols, ...b.rows.flat()];
     if (b.type === 'diagram') return [...b.nodes.map((n) => n.label), ...b.links.map((l) => l.label ?? '')];
     return [b.text];
-  }).filter((x) => x.trim()).join(' · ');
+  }), ...Object.values(d.legend ?? {})].filter((x) => x.trim()).join(' · ');
 }
 
 /** Début d'un document : son texte, ou à défaut ce que contiennent ses tableaux et schémas. */
@@ -132,6 +135,37 @@ export function addNode(d: DiagramBlock, node: DiagramNode, from?: string): Diag
 export const removeNode = (d: DiagramBlock, id: string): DiagramBlock => ({ ...d, nodes: d.nodes.filter((n) => n.id !== id), links: d.links.filter((l) => l.from !== id && l.to !== id) });
 export const linkNodes = (d: DiagramBlock, from: string, to: string): DiagramBlock => (from === to || d.links.some((l) => l.from === from && l.to === to) ? d
   : { ...d, links: [...d.links, { id: uid(), from, to }] });
+
+const SYMBOL = '(?:\\p{Extended_Pictographic}|[\\u2600-\\u27bf])\\ufe0f?';
+const bare = (s: string) => s.replace(/\ufe0f/g, '');
+
+/** Ce qu'il y a à expliquer dans un schéma : ses couleurs, ses types de traits, les symboles placés devant les noms. */
+export function legendKeys(d: DiagramBlock): string[] {
+  const first = new RegExp(`^${SYMBOL}`, 'u');
+  return [
+    ...NODE_COLORS.filter((c) => d.nodes.some((n) => n.color === c.id)).map((c) => c.id),
+    ...(d.links.some((l) => !l.dashed) ? ['solid'] : []),
+    ...(d.links.some((l) => l.dashed) || d.nodes.some((n) => n.dashed) ? ['dashed'] : []),
+    ...new Set(d.nodes.map((n) => n.label.trim().match(first)?.[0]).filter((s) => s !== undefined).map(bare)),
+  ];
+}
+
+const DOTS: Record<string, NodeColor> = { '🔵': 'blue', '🟦': 'blue', '🟣': 'violet', '🟪': 'violet', '🟠': 'orange', '🟧': 'orange', '🟡': 'orange', '🟢': 'green', '🟩': 'green', '🔴': 'pink', '🟥': 'pink', '⚪': 'gray', '⚫': 'gray', '⬜': 'gray' };
+
+/** Légende déjà écrite en toutes lettres (« 🔵 outils · 🟠 étapes », « Flèches en pointillés : prévu », « ⭐ : compte créé »). */
+export function readLegend(text: string): Legend {
+  const out: Legend = {};
+  const put = (k: string, v: string) => { const t = v.trim().replace(/[\s.,;:·•]+$/, ''); if (t && !(k in out)) out[k] = t[0].toUpperCase() + t.slice(1); };
+  const t = bare(text);
+  const dots = Object.keys(DOTS).join('|');
+  for (const m of t.matchAll(new RegExp(`(${dots})\\s*:?\\s*((?:(?!${dots})[^·•;\\n])+)`, 'gu'))) put(DOTS[m[1]], m[2]);
+  for (const m of t.matchAll(/(?:fl[èe]ches?|traits?|liens?)\s+(?:en\s+)?(pleine?s?|pointill[ée]e?s?)\s*:\s*([^.;·\n]+)/gi)) put(/^plein/i.test(m[1]) ? 'solid' : 'dashed', m[2]);
+  for (const m of t.matchAll(new RegExp(`(${SYMBOL})\\s*:\\s*([^.;·\\n]+)`, 'gu'))) if (!(m[1] in DOTS)) put(m[1], m[2]);
+  return out;
+}
+
+/** Légende d'un document : celle lue dans ses textes, complétée ou remplacée par celle saisie. */
+export const docLegend = (d: Doc): Legend => ({ ...readLegend(d.blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n')), ...d.legend });
 
 /** Teinte de la palette la plus proche d'une couleur `#rrggbb`. */
 export function nearestColor(hex: string): NodeColor {

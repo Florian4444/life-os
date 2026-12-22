@@ -10,6 +10,7 @@ import { isDue } from '../lib/habits';
 
 const exampleDoc: Doc = {
   id: 'exemple', title: 'Mes outils et services', createdAt: 0, updatedAt: 0,
+  legend: { blue: 'Outils', violet: 'Contenu', orange: 'Étape automatique', green: 'Public', solid: 'En place', dashed: 'Prévu' },
   blocks: [
     { id: 'd1', type: 'text', text: 'Inventaire de ce que j\'utilise pour le portfolio, à relire tous les six mois.' },
     { id: 'd2', type: 'heading', text: 'Vue d\'ensemble' },

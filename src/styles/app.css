@@ -906,9 +906,13 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .diagram-box { overflow-x: auto; display: flex; padding: 2px 0; } .diagram-box > svg { margin: 0 auto; display: block; }
 .c-blue { --node: #2f58cf; } .c-violet { --node: #6f3fd0; } .c-orange { --node: #ad4d1c; } .c-green { --node: #2b7a48; } .c-pink { --node: #b13670; } .c-gray { --node: #535b72; }
 .node { cursor: pointer; outline: none; } .node .body { fill: var(--node); stroke: color-mix(in srgb, var(--node) 62%, #fff); stroke-width: 1; } .node.dashed .body { fill: color-mix(in srgb, var(--node) 16%, var(--surface-1)); stroke: color-mix(in srgb, var(--node) 60%, var(--text)); stroke-width: 1.6; stroke-dasharray: 5 4; }
-.node text { fill: #fff; font-size: 13px; font-weight: 550; } .node.dashed text { fill: var(--text); } .node .halo { fill: none; stroke: transparent; stroke-width: 2; }
+.node text { fill: #fff; font-size: 13px; font-weight: 550; } .node.dashed text { fill: var(--text); } .node .halo { fill: none; stroke: transparent; stroke-width: 2; pointer-events: all; }
 .node:hover .halo { stroke: var(--border-strong); } .node.on .halo, .node:focus-visible .halo { stroke: var(--accent); } .linking .node:not(.on):hover .halo { stroke: var(--accent); }
 .link-path { fill: none; stroke: var(--text-3); stroke-width: 1.4; } .link-path.dashed { stroke-dasharray: 5 4; } .link-path.on { stroke: var(--accent); stroke-width: 2; } .arrow { fill: var(--text-3); } .arrow.on { fill: var(--accent); }
+.diagram-wait { min-height: 220px; display: grid; place-items: center; width: 100%; text-align: center; }
+.legend { list-style: none; margin: 12px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--text-2); } .legend li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.legend-dot { flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--node); } .legend-dot.dashed { width: 18px; background: color-mix(in srgb, var(--node) 16%, var(--surface-1)); border: 1.5px dashed color-mix(in srgb, var(--node) 60%, var(--text)); } .legend-line { flex: none; } .legend-symbol { flex: none; min-width: 16px; text-align: center; }
+.legend-row { display: grid; grid-template-columns: 26px 92px minmax(0, 1fr); align-items: center; gap: 10px; } .legend-row > :first-child { justify-self: center; } .legend-edit { gap: 10px; }
 .link-label rect { fill: var(--surface-3); } .link-label text { fill: var(--text); font-size: 12px; font-weight: 500; }
 .node-panel { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 16px; border-radius: 12px; background: var(--surface-2); }
 .grow-field { height: auto; min-height: var(--tap); padding: 8px 12px; } .grow-field .grow-text { flex: 1; }
@@ -920,6 +924,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
   .doc-block.text { font-size: 16px; } .doc-block.heading { font-size: 19px; margin-top: 8px; }
   .doc-add .btn { flex: 1 1 auto; } .doc-table th, .doc-table td { font-size: 16px; }
   .link-row { grid-template-columns: 48px minmax(0, 1fr) auto; } .link-row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; } .link-row > :nth-child(4) { grid-column: 1 / 3; grid-row: 3; justify-self: start; } .link-row > :nth-child(5) { grid-column: 3; grid-row: 1; }
+  .legend-row { grid-template-columns: 26px 72px minmax(0, 1fr); gap: 8px; }
   .link-row + .link-row { padding-top: 10px; border-top: 1px solid var(--border); } .node-panel { padding: 14px 12px; }
 }
 

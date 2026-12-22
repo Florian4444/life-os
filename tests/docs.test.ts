@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/db';
 import { exportAll, importAll, validateBackup, wipeAll } from '../src/db/backup';
 import { deleteDoc, getDoc, getDocs, saveDoc } from '../src/db/repo';
-import { layoutDiagram, wrap } from '../src/lib/diagram';
+import { layoutDiagram, trace, wrap } from '../src/lib/diagram';
 import {
-  addNode, docContents, docText, emptyDoc, insertCol, linkNodes, moveCol, nearestColor, newBlock, parseCells, parseMermaid, parsePasted, pasteCells,
-  removeCol, removeNode, setCell, sortRows, type DiagramBlock, type TableBlock,
+  addNode, docContents, docLegend, docText, emptyDoc, insertCol, legendKeys, linkNodes, moveCol, nearestColor, newBlock, parseCells, parseMermaid, parsePasted, pasteCells,
+  readLegend, removeCol, removeNode, setCell, sortRows, type DiagramBlock, type TableBlock,
 } from '../src/lib/docs';
 
 const table = (cols: string[], rows: string[][]): TableBlock => ({ id: 't', type: 'table', cols, rows });
@@ -66,20 +66,40 @@ describe('schémas', () => {
     expect(['#2b50d6', '#7a28c8', '#b44c1f', '#3c7f43', '#4b5563', '#fff', '#d6336c'].map(nearestColor)).toEqual(['blue', 'violet', 'orange', 'green', 'gray', 'gray', 'pink']);
   });
 
-  it('place toutes les cases sans chevauchement, même avec une boucle', () => {
+  it('place toutes les cases sans chevauchement, même avec une boucle, et aucun trait ne traverse une case', async () => {
     let d = parseMermaid(MERMAID)!;
     d = linkNodes(d, d.nodes.at(-1)!.id, d.nodes[0].id);
-    for (const dir of ['TB', 'LR'] as const) {
-      const l = layoutDiagram({ ...d, dir }, measure);
+    for (const [dir, width] of [['TB', Infinity], ['LR', Infinity], ['TB', 330]] as const) {
+      const l = await layoutDiagram({ ...d, dir }, measure, width);
       expect(l.nodes).toHaveLength(7);
       expect(l.links).toHaveLength(8);
       for (const a of l.nodes) {
         expect(a.x - a.w / 2).toBeGreaterThanOrEqual(0);
         expect(a.x + a.w / 2).toBeLessThanOrEqual(l.w);
         for (const b of l.nodes) if (a !== b) expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2).toBe(true);
+        for (const { points: p } of l.links) for (let i = 1; i < p.length; i++) {
+          const inside = Math.max(p[i - 1].x, p[i].x) > a.x - a.w / 2 + 1 && Math.min(p[i - 1].x, p[i].x) < a.x + a.w / 2 - 1
+            && Math.max(p[i - 1].y, p[i].y) > a.y - a.h / 2 + 1 && Math.min(p[i - 1].y, p[i].y) < a.y + a.h / 2 - 1;
+          expect(inside).toBe(false);
+        }
       }
     }
+    expect((await layoutDiagram(d, measure, 330)).w).toBeLessThan((await layoutDiagram(d, measure)).w);
+    expect(wrap('Action « Données »', 80, (s) => s.length * 7)).toEqual(['Action', '« Données »']);
     expect(wrap('anticonstitutionnellement oui', 60, (s) => s.length * 7).every((s) => s.length * 7 <= 60)).toBe(true);
+  });
+
+  it('un trait enjambe celui qu\'il croise', () => {
+    expect(trace([{ x: 0, y: 0 }, { x: 50, y: 0 }], [[{ x: 20, y: -9 }, { x: 20, y: 9 }]])).toBe('M0.0,0.0L16.0,0.0A4,4 0 0 1 24.0,0.0L50.0,0.0');
+    expect(trace([{ x: 0, y: 0 }, { x: 50, y: 0 }], [[{ x: 20, y: 0 }, { x: 20, y: 9 }]])).toBe('M0.0,0.0L50.0,0.0');
+  });
+
+  it('lit la légende écrite dans la page, et la saisie passe devant', () => {
+    const text = 'Flèches pleines : flux en place. Flèches en pointillés : prévu.\n\nCouleurs des cases : 🔵 outils et services · 🟠 étapes automatiques · ⚪ prévu\n\n⭐ : compte créé. ☆ : compte à créer. Le reste.';
+    expect(readLegend(text)).toEqual({ solid: 'Flux en place', dashed: 'Prévu', blue: 'Outils et services', orange: 'Étapes automatiques', gray: 'Prévu', '⭐': 'Compte créé', '☆': 'Compte à créer' });
+    expect(readLegend('Un texte : sans légende. Prix 12 €')).toEqual({});
+    expect(docLegend({ ...emptyDoc('x'), blocks: [{ id: 't', type: 'text', text }], legend: { blue: 'Outils', gray: '' } })).toMatchObject({ blue: 'Outils', gray: '', orange: 'Étapes automatiques' });
+    expect(legendKeys(parseMermaid(MERMAID)!)).toEqual(['blue', 'green', 'gray', 'solid', 'dashed', '⭐']);
   });
 
   it('supprimer une case retire ses liens, et un lien n\'est jamais en double', () => {

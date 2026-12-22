@@ -1,7 +1,7 @@
 import { Link2, Maximize2, Minimize2, Trash2 } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { LINE, layoutDiagram } from '../lib/diagram';
-import { NODE_COLORS, addNode, linkNodes, removeNode, type DiagramBlock, type DiagramNode } from '../lib/docs';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { LABEL_LINE, LINE, layoutDiagram, type Layout } from '../lib/diagram';
+import { NODE_COLORS, addNode, legendKeys, linkNodes, removeNode, type DiagramBlock, type DiagramNode, type Legend, type NodeColor } from '../lib/docs';
 import { uid } from '../lib/id';
 import { Select, Switch } from './controls';
 import { Tool } from './DocTable';
@@ -17,20 +17,31 @@ function measure(text: string, size: number): number {
   return ctx.measureText(text).width;
 }
 
-const MIN_SCALE = 0.62; // en dessous, le texte ne se lit plus : le schéma défile alors sur le côté
+const isColor = (k: string): k is NodeColor => NODE_COLORS.some((c) => c.id === k);
+const keyName = (k: string) => NODE_COLORS.find((c) => c.id === k)?.label ?? (k === 'solid' ? 'Trait plein' : k === 'dashed' ? 'Pointillé' : `Symbole ${k}`);
+
+function LegendMark({ k, d }: { k: string; d: DiagramBlock }) {
+  if (isColor(k)) return <i className={`legend-dot c-${k} ${d.nodes.every((n) => n.color !== k || n.dashed) ? 'dashed' : ''}`} aria-hidden />;
+  if (k !== 'solid' && k !== 'dashed') return <span className="legend-symbol" aria-hidden>{k}</span>;
+  return <svg className="legend-line" width="26" height="10" aria-hidden><path className={`link-path ${k === 'dashed' ? 'dashed' : ''}`} d="M0,5 H19" /><path className="arrow" d="M18,1 L26,5 L18,9 Z" /></svg>;
+}
 
 /** Schéma à cases reliées. Les cases se placent seules ; on en choisit une pour la modifier ou la relier. */
-export function DocDiagram({ diagram: d, onChange }: { diagram: DiagramBlock; onChange: Change }) {
+export function DocDiagram({ diagram: d, legend, onLegend, onChange }: { diagram: DiagramBlock; legend: Legend; onLegend: (key: string, text: string) => void; onChange: Change }) {
   const toast = useToast();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
-  const [zoom, setZoom] = useState<'auto' | 'whole' | 'full'>('auto');
+  const [zoom, setZoom] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [l, setLayout] = useState<Layout | null>(null);
+  const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState(0);
   const [fonts, setFonts] = useState(0); // les largeurs sont remesurées une fois la police chargée
   const fresh = useRef(false);
+  const drawn = useRef('');
   useEffect(() => { let on = true; document.fonts?.ready.then(() => on && setFonts(1)); return () => { on = false; }; }, []);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -39,9 +50,22 @@ export function DocDiagram({ diagram: d, onChange }: { diagram: DiagramBlock; on
     setWidth(el.clientWidth);
     return () => ro.disconnect();
   }, []);
-  const l = useMemo(() => layoutDiagram(d, measure), [d, fonts]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fit = width && l.w > width ? width / l.w : 1;
-  const scale = zoom === 'full' ? 1 : zoom === 'whole' ? fit : Math.max(MIN_SCALE, fit);
+  // La disposition se calcule à part : l'ancienne reste affichée jusqu'à l'arrivée de la nouvelle.
+  useEffect(() => {
+    if (!width) return;
+    let on = true;
+    // Pendant la frappe, on attend une courte pause ; une case ou un lien en plus se dessine tout de suite.
+    const shape = `${d.dir} ${d.nodes.length} ${d.links.map((y) => y.from + y.to)} ${width}`;
+    const t = setTimeout(() => {
+      layoutDiagram(d, measure, width).then((x) => { if (on) { setLayout(x); setFailed(false); } }, () => { if (on) setFailed(true); });
+    }, shape === drawn.current ? 220 : 0);
+    drawn.current = shape;
+    return () => { on = false; clearTimeout(t); };
+  }, [d, width, fonts]);
+  const fit = l && width && l.w > width ? width / l.w : 1;
+  const scale = zoom ? 1 : fit;
+  const keys = legendKeys(d);
+  const named = keys.filter((k) => legend[k]?.trim());
   const node = d.nodes.find((n) => n.id === sel);
   const nameOf = (n?: DiagramNode) => n?.label.trim().replace(/\n/g, ' ') || 'Sans nom';
   const byId = new Map(d.nodes.map((n) => [n.id, n]));
@@ -92,25 +116,28 @@ export function DocDiagram({ diagram: d, onChange }: { diagram: DiagramBlock; on
   return (
     <div className="doc-diagram">
       <div className={`diagram-box ${linking ? 'linking' : ''}`} ref={box}>
-        {d.nodes.length ? (
+        {d.nodes.length > 0 && !l && <p className="small muted diagram-wait" role="status">{failed ? 'Le schéma n\'a pas pu s\'afficher. Vérifiez votre connexion, puis rouvrez le document.' : 'Dessin du schéma…'}</p>}
+        {d.nodes.length ? l && (
           <svg width={l.w * scale} height={l.h * scale} viewBox={`0 0 ${l.w} ${l.h}`} role="group" aria-label={`Schéma de ${d.nodes.length} cases`}
             onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape') { if (linking) setLinking(false); else setSel(null); } }}>
             <defs>
               {['', 'on'].map((k) => <marker key={k} id={`${id}a${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path className={`arrow ${k}`} d="M0,0.8 L9.5,5 L0,9.2 Z" /></marker>)}
             </defs>
             {l.links.map((r) => {
-              const k = d.links.find((y) => y.id === r.id)!;
+              const k = d.links.find((y) => y.id === r.id);
+              if (!k) return null;
               const on = sel && (k.from === sel || k.to === sel) ? 'on' : '';
               return <path key={r.id} d={r.path} className={`link-path ${k.dashed ? 'dashed' : ''} ${on}`} markerEnd={`url(#${id}a${on})`} />;
             })}
             {l.links.map((r) => r.label && (
               <g key={r.id} className="link-label">
                 <rect x={r.label.x - r.label.w / 2} y={r.label.y - r.label.h / 2} width={r.label.w} height={r.label.h} rx={6} />
-                <text x={r.label.x} y={r.label.y + 4} textAnchor="middle">{r.label.text}</text>
+                <text textAnchor="middle">{r.label.lines.map((s, i) => <tspan key={i} x={r.label!.x} y={r.label!.y + 4 + (i - (r.label!.lines.length - 1) / 2) * LABEL_LINE}>{s}</tspan>)}</text>
               </g>
             ))}
             {l.nodes.map((p) => {
-              const n = byId.get(p.id)!;
+              const n = byId.get(p.id);
+              if (!n) return null;
               return (
                 <g key={p.id} className={`node c-${n.color} ${n.dashed ? 'dashed' : ''} ${sel === p.id ? 'on' : ''}`} role="button" tabIndex={0} aria-pressed={sel === p.id}
                   aria-label={linking && sel !== p.id ? `Relier à : ${nameOf(n)}` : nameOf(n)} onClick={() => choose(p.id)}
@@ -124,14 +151,21 @@ export function DocDiagram({ diagram: d, onChange }: { diagram: DiagramBlock; on
           </svg>
         ) : <p className="small muted">Ce schéma est vide. Ajoutez une première case.</p>}
       </div>
+      {!naming && named.length > 0 && <ul className="legend" aria-label="Légende">{named.map((k) => <li key={k}><LegendMark k={k} d={d} /><span>{legend[k].trim()}</span></li>)}</ul>}
+      {naming && (
+        <div className="node-panel legend-edit" role="group" aria-label="Légende">
+          <span className="small muted">Dites ce que chaque repère représente. La légende vaut pour tous les schémas de ce document ; un repère sans texte n'apparaît pas.</span>
+          {keys.map((k) => <label key={k} className="legend-row"><LegendMark k={k} d={d} /><span className="small muted">{keyName(k)}</span><input className="input" value={legend[k] ?? ''} placeholder="Signification" aria-label={`Légende : ${keyName(k)}`} onChange={(e) => onLegend(k, e.target.value)} /></label>)}
+        </div>
+      )}
       {linking && node ? (
         <div className="doc-tools"><span className="small grow" role="status">Choisissez la case à relier à « {nameOf(node)} ».</span><button type="button" className="btn ghost sm" onClick={() => setLinking(false)}>Annuler</button></div>
       ) : (
         <div className="doc-tools">
           <button type="button" className="btn sm" onClick={() => create()}>Ajouter une case</button>
           {d.nodes.length > 1 && <Seg label="Sens du schéma" value={d.dir} onChange={(dir) => onChange((x) => ({ ...x, dir }))} options={[{ id: 'TB', label: 'Vertical' }, { id: 'LR', label: 'Horizontal' }]} />}
-          {fit < 1 && zoom !== 'full' && <button type="button" className="btn ghost sm" onClick={() => setZoom('full')}><Maximize2 size={14} aria-hidden />Agrandir</button>}
-          {fit < 1 && (zoom === 'full' || (zoom === 'auto' && fit < MIN_SCALE)) && <button type="button" className="btn ghost sm" onClick={() => setZoom('whole')}><Minimize2 size={14} aria-hidden />Voir en entier</button>}
+          {keys.length > 0 && <button type="button" className={`btn sm ${naming ? 'on' : ''}`} aria-expanded={naming} onClick={() => setNaming(!naming)}>{naming ? 'Terminer la légende' : named.length ? 'Modifier la légende' : 'Ajouter une légende'}</button>}
+          {fit < 0.97 && <button type="button" className="btn ghost sm" onClick={() => setZoom(!zoom)}>{zoom ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}{zoom ? 'Voir en entier' : 'Agrandir'}</button>}
           {!node && d.nodes.length > 0 && <span className="small muted">Choisissez une case pour la modifier ou la relier.</span>}
         </div>
       )}

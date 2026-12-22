@@ -8,7 +8,7 @@ import { DocTable, Tool } from '../components/DocTable';
 import { Page } from '../components/layout';
 import { Empty, GrowText, Modal, SearchField, useConfirm, useDebouncedSave, useToast } from '../components/ui';
 import { fmtShort } from '../lib/dates';
-import { docContents, docIntro, docText, emptyDoc, isBlank, newBlock, parsePasted, type Block, type Doc } from '../lib/docs';
+import { docContents, docIntro, docLegend, docText, emptyDoc, isBlank, newBlock, parsePasted, type Block, type Doc } from '../lib/docs';
 import { uid } from '../lib/id';
 import { keyOf } from '../lib/stats';
 import { excerpt, matches } from '../lib/text';
@@ -124,6 +124,7 @@ function Editor({ id }: { id: string }) {
   }, [doc?.blocks.length]);
 
   if (!doc) return <Page title="Documents" add={null}>{null}</Page>;
+  const legend = docLegend(doc);
   return (
     <Page title="Documents" add={null}>
       <div className={`doc ${organizing ? 'organizing' : ''}`} ref={root}>
@@ -145,7 +146,7 @@ function Editor({ id }: { id: string }) {
             {b.type === 'heading' && <GrowText value={b.text} label="Titre de partie" placeholder="Titre" onChange={(text) => setBlock(b.id, () => ({ ...b, text: text.replace(/\n/g, ' ') }))} />}
             {b.type === 'text' && <GrowText value={b.text} label="Texte" placeholder="Écrivez ici…" onChange={(text) => setBlock(b.id, () => ({ ...b, text }))} />}
             {b.type === 'table' && <DocTable table={b} name={doc.title} onChange={(fn) => setBlock(b.id, fn as (x: never) => Block)} />}
-            {b.type === 'diagram' && <DocDiagram diagram={b} onChange={(fn) => setBlock(b.id, fn as (x: never) => Block)} />}
+            {b.type === 'diagram' && <DocDiagram diagram={b} legend={legend} onLegend={(k, text) => change((d) => ({ ...d, legend: { ...d.legend, [k]: text } }))} onChange={(fn) => setBlock(b.id, fn as (x: never) => Block)} />}
           </section>
         ))}
         <div className="doc-add">
