@@ -98,7 +98,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-html { -webkit-text-size-adjust: 100%; }
+/* L'app reste calée sur l'écran : ni zoom au pincement, ni glissement sur le côté. */
+html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; overflow-x: clip; overscroll-behavior-x: none; }
 body {
   margin: 0;
   font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
