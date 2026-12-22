@@ -3,19 +3,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { LABEL_LINE, LINE, layoutDiagram, type Layout } from '../lib/diagram';
 import { NODE_COLORS, addNode, legendKeys, linkNodes, removeNode, type DiagramBlock, type DiagramNode, type Legend, type NodeColor } from '../lib/docs';
 import { uid } from '../lib/id';
+import { measure } from '../lib/measure';
 import { Select, Switch } from './controls';
 import { Tool } from './DocTable';
 import { Field, GrowText, Seg, useToast } from './ui';
 
 type Change = (fn: (d: DiagramBlock) => DiagramBlock) => void;
-
-let ctx: CanvasRenderingContext2D | null | undefined;
-function measure(text: string, size: number): number {
-  ctx ??= document.createElement('canvas').getContext('2d');
-  if (!ctx) return text.length * size * 0.6;
-  ctx.font = `${size === 13 ? 550 : 500} ${size}px 'Inter Variable', system-ui, sans-serif`;
-  return ctx.measureText(text).width;
-}
 
 const isColor = (k: string): k is NodeColor => NODE_COLORS.some((c) => c.id === k);
 const keyName = (k: string) => NODE_COLORS.find((c) => c.id === k)?.label ?? (k === 'solid' ? 'Trait plein' : k === 'dashed' ? 'Pointillé' : `Symbole ${k}`);

@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowRight, ArrowUp, Download, Trash2 } from 'lucide-react';
-import { memo, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { download, toCSV } from '../db/backup';
 import { useIsMobile } from '../lib/hooks';
 import {
-  insertCol, insertRow, moveCol, moveRow, parseCells, pasteCells, removeCol, removeRow, setCell, sortRows, type TableBlock,
+  fitCols, insertCol, insertRow, moveCol, moveRow, parseCells, pasteCells, removeCol, removeRow, setCell, sortRows, type TableBlock,
 } from '../lib/docs';
+import { measure } from '../lib/measure';
 import { GrowText, useToast } from './ui';
 
 type Change = (fn: (t: TableBlock) => TableBlock) => void;
@@ -23,6 +24,17 @@ export function DocTable({ table: t, onChange, name }: { table: TableBlock; onCh
     goTo.current = null;
     root.current?.querySelector<HTMLElement>(`[data-cell="${row}:${col}"] textarea`)?.focus();
   }, [t]);
+  // Sur téléphone, jusqu'à trois colonnes tiennent dans la largeur ; au-delà, le tableau défile dans son cadre.
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = frame.current!;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const fit = useMemo(() => (mobile && width && t.cols.length <= 3 ? fitCols(t, width, 20, (s, size) => measure(s, size, 600)) : null), [t, width, mobile]);
   const focusCell = (row: number, col: number) => root.current?.querySelector<HTMLElement>(`[data-cell="${row}:${col}"] textarea`)?.focus();
 
   // Fonctions stables : seule la ligne modifiée est redessinée, même dans un grand tableau.
@@ -75,8 +87,9 @@ export function DocTable({ table: t, onChange, name }: { table: TableBlock; onCh
 
   return (
     <div className="doc-table" ref={root}>
-      <div className="doc-table-scroll">
-        <table>
+      <div className="doc-table-scroll" ref={frame}>
+        <table className={fit ? 'fit' : ''} style={fit ? ({ '--cell': `${fit.size}px` } as CSSProperties) : undefined}>
+          {fit && <colgroup>{fit.cols.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}
           <thead><Row cells={t.cols} row={-1} active={at?.row === -1 ? at.col : null} col={col} heads={t.cols} h={h} /></thead>
           <tbody>{t.rows.map((r, i) => <Row key={i} cells={r} row={i} active={at?.row === i ? at.col : null} col={col} heads={t.cols} h={h} />)}</tbody>
         </table>

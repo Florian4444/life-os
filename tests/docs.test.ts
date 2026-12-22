@@ -4,7 +4,7 @@ import { exportAll, importAll, validateBackup, wipeAll } from '../src/db/backup'
 import { deleteDoc, getDoc, getDocs, saveDoc } from '../src/db/repo';
 import { layoutDiagram, trace, wrap } from '../src/lib/diagram';
 import {
-  addNode, docContents, docLegend, docText, emptyDoc, insertCol, legendKeys, linkNodes, moveCol, nearestColor, newBlock, parseCells, parseMermaid, parsePasted, pasteCells,
+  addNode, docContents, docLegend, docText, emptyDoc, fitCols, insertCol, legendKeys, linkNodes, moveCol, nearestColor, newBlock, parseCells, parseMermaid, parsePasted, pasteCells,
   readLegend, removeCol, removeNode, setCell, sortRows, type DiagramBlock, type TableBlock,
 } from '../src/lib/docs';
 
@@ -37,6 +37,19 @@ describe('tableaux', () => {
     const t = sortRows(table(['Prix'], [['1 250,50 €'], [''], ['12 €'], ['é'], ['300 €'], ['Z'], ['a']]), 0);
     expect(t.rows.flat()).toEqual(['12 €', '300 €', '1 250,50 €', 'a', 'é', 'Z', '']);
     expect(sortRows(t, 0).rows.flat()).toEqual(['Z', 'é', 'a', '1 250,50 €', '300 €', '12 €', '']);
+  });
+
+  it('répartit la largeur du téléphone entre trois colonnes, sans couper de mot', () => {
+    const w = (s: string, size: number) => s.length * size * 0.55;
+    const room = (t: TableBlock, width: number) => { const f = fitCols(t, width, 20, w); return { ...f, px: f.cols.map((c) => (c * width) / 100) }; };
+    const t = room(table(['Service', 'Rôle', 'Statut'], [['Hébergement', 'Développement assisté avec une longue explication', '✅ Actif']]), 325);
+    expect(t.px.reduce((a, b) => a + b, 0)).toBeCloseTo(325);
+    expect(t.px[0]).toBeGreaterThanOrEqual(w('Hébergement', t.size) + 20);
+    expect(t.px[1]).toBeGreaterThan(t.px[0]);
+    expect(room(table(['A', 'B', 'C'], [['1', '2', '3']]), 325)).toMatchObject({ size: 16 });
+    const url = room(table(['Nom', 'Adresse', 'État'], [['Site', `https://${'x'.repeat(80)}`, 'Actif']]), 325);
+    expect(url.px.reduce((a, b) => a + b, 0)).toBeCloseTo(325);
+    expect(url.px[2]).toBeGreaterThanOrEqual(w('Actif', url.size) + 20);
   });
 
   it('colle des cases de tableur en agrandissant le tableau', () => {

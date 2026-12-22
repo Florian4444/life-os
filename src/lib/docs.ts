@@ -71,6 +71,39 @@ export const removeCol = (t: TableBlock, i: number): TableBlock => (t.cols.lengt
 export const moveCol = (t: TableBlock, i: number, step: number): TableBlock => (i + step < 0 || i + step >= t.cols.length ? t
   : { ...t, cols: swap(t.cols, i, i + step), rows: t.rows.map((r) => swap(r, i, i + step)) });
 
+/**
+ * Répartit une largeur entre les colonnes d'un petit tableau (téléphone) : chacune reçoit de quoi écrire son mot le plus long,
+ * puis le reste va aux textes longs. Le texte est le plus grand possible sans couper de mot. Largeurs en pourcentage.
+ */
+export function fitCols(t: TableBlock, width: number, pad: number, measure: (s: string, size: number) => number): { size: number; cols: number[] } {
+  // Seuls les plus longs sont mesurés : assez pour trouver le plus large, même dans un grand tableau.
+  const longest = (list: string[]) => [...new Set(list)].sort((a, b) => b.length - a.length).slice(0, 12);
+  const widest = (list: string[], size: number) => Math.max(...list.map((s) => measure(s, size)));
+  const pair = new RegExp(`(?<=^${SYMBOL})\\s+`, 'gmu'); // « ✅ Actif » reste sur une ligne si possible
+  const cols = t.cols.map((c, k) => {
+    const all = [c.trim() || 'Intitulé', ...t.rows.map((r) => r[k])];
+    return { words: longest(all.flatMap((v) => v.split(/\s+/))), pairs: longest(all.flatMap((v) => v.replace(pair, '\u2800').split(/\s+/)).map((v) => v.replace('\u2800', ' '))), lines: longest(all.flatMap((v) => v.split('\n'))) };
+  });
+  const need = (size: number, pairs = false) => cols.map((c) => Math.max(44, widest(pairs ? c.pairs : c.words, size) + pad));
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  const sizes = [16, 15, 14, 13];
+  const tidy = sizes.find((s) => sum(need(s, true)) <= width);
+  const size = tidy ?? sizes.find((s) => sum(need(s)) <= width) ?? 13;
+  let min = need(size, !!tidy);
+  if (sum(min) > width) {
+    // Même en petit, tout ne tient pas : seuls les mots démesurés (adresses web…) sont coupés.
+    const fair = width / cols.length;
+    const small = sum(min.filter((m) => m <= fair));
+    const big = min.filter((m) => m > fair);
+    const left = width - small;
+    min = min.map((m) => (m <= fair ? m : Math.max(fair * 0.8, (left * m) / sum(big))));
+  }
+  const wish = cols.map((c, k) => Math.max(1, Math.min(width, widest(c.lines, size) + pad) - min[k]));
+  const rest = Math.max(0, width - sum(min));
+  const out = min.map((m, k) => m + (rest * wish[k]) / sum(wish));
+  return { size, cols: out.map((w) => (w / sum(out)) * 100) };
+}
+
 /** Nombre écrit à la française (« 1 250,50 € », « 12 % »), ou null si la case contient autre chose. */
 function numeric(s: string): number | null {
   const v = s.replace(/[\s\u00a0\u202f]/g, '').replace(/[€$£%]$/, '').replace(',', '.');
