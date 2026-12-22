@@ -1,11 +1,34 @@
 import { db } from './db';
 import type { Goal, Habit, HabitLog, HealthEntry, JournalEntry, Task, TimeLog } from './schema';
+import type { Doc } from '../lib/docs';
 import { uid } from '../lib/id';
 import { fromKey, lastDays, shiftKey, todayKey } from '../lib/dates';
 import { isDue } from '../lib/habits';
 
 // Données d'exemple, à la demande uniquement, pour découvrir l'application.
 // Elles sont signalées partout par un bandeau et s'effacent en un clic (Réglages).
+
+const exampleDoc: Doc = {
+  id: 'exemple', title: 'Mes outils et services', createdAt: 0, updatedAt: 0,
+  blocks: [
+    { id: 'd1', type: 'text', text: 'Inventaire de ce que j\'utilise pour le portfolio, à relire tous les six mois.' },
+    { id: 'd2', type: 'heading', text: 'Vue d\'ensemble' },
+    { id: 'd3', type: 'table', cols: ['Outil', 'Usage', 'Coût par mois', 'État'], rows: [
+      ['Hébergeur', 'Mise en ligne du site', '0 €', 'En place'], ['Nom de domaine', 'Adresse du site', '1 €', 'Prévu'],
+      ['Éditeur de code', 'Écriture', '0 €', 'En place'], ['Stockage de photos', 'Images du portfolio', '2,99 €', 'En place'],
+    ] },
+    { id: 'd4', type: 'heading', text: 'Comment tout se relie' },
+    { id: 'd5', type: 'diagram', dir: 'TB',
+      nodes: [
+        { id: 'code', label: 'Éditeur de code', color: 'blue' }, { id: 'data', label: 'Photos et textes', color: 'violet' }, { id: 'repo', label: 'Dépôt du projet', color: 'blue' },
+        { id: 'site', label: 'Mise en ligne automatique', color: 'orange' }, { id: 'dns', label: 'Nom de domaine', color: 'gray', dashed: true }, { id: 'me', label: 'Visiteurs', color: 'green' },
+      ],
+      links: [
+        { id: 'l1', from: 'code', to: 'repo', label: 'envoie' }, { id: 'l2', from: 'data', to: 'repo' }, { id: 'l3', from: 'repo', to: 'site', label: 'à chaque version' },
+        { id: 'l4', from: 'site', to: 'me', label: 'affiche le site' }, { id: 'l5', from: 'dns', to: 'me', label: 'adresse', dashed: true },
+      ] },
+  ],
+};
 
 function rng(seed: number) {
   let s = seed;
@@ -121,6 +144,7 @@ export async function loadDemo(): Promise<void> {
     if (!(await db.settings.get('travel'))) {
       await db.settings.add({ key: 'travel', value: { visited: Object.fromEntries('FR ES IT PT BE GB DE GR MA TN SN JP TH US CA GP'.split(' ').map((c, i) => [c, t0 + i])) } });
     }
+    await db.settings.put({ key: `doc:${exampleDoc.id}`, value: { ...exampleDoc, createdAt: t0, updatedAt: at(days[days.length - 2]) } satisfies Doc });
     await db.habits.bulkAdd(habits);
     await db.habitLogs.bulkAdd(logs);
     await db.health.bulkAdd(health);

@@ -3,6 +3,7 @@ import type {
   Book, DayKey, Goal, GoalStep, Habit, HealthEntry, HistoryEvent, JournalEntry, Learning, Note,
   Skill, Task, TimeLog, WeeklyReview,
 } from './schema';
+import { isBlank, type Doc } from '../lib/docs';
 import { uid } from '../lib/id';
 import { todayKey } from '../lib/dates';
 
@@ -12,6 +13,35 @@ const now = () => Date.now();
 
 export async function log(e: Omit<HistoryEvent, 'id' | 'at'>): Promise<void> {
   await db.history.add({ ...e, at: now() });
+}
+
+/* ---------- Documents ---------- */
+
+// Une ligne de la table des réglages par document : ils suivent donc les sauvegardes sans changer la base.
+const DOC_KEY = 'doc:';
+
+export async function getDocs(): Promise<Doc[]> {
+  const rows = await db.settings.where('key').startsWith(DOC_KEY).toArray();
+  return rows.map((r) => r.value as Doc).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export const getDoc = async (id: string): Promise<Doc | undefined> => (await db.settings.get(DOC_KEY + id))?.value as Doc | undefined;
+
+/** Un document encore vide n'est pas créé. */
+export async function saveDoc(doc: Doc): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    const cur = await getDoc(doc.id);
+    if (!cur && isBlank(doc)) return;
+    await db.settings.put({ key: DOC_KEY + doc.id, value: { ...doc, createdAt: cur?.createdAt || doc.createdAt || now(), updatedAt: now() } satisfies Doc });
+    if (!cur) await log({ entity: 'document', entityId: doc.id, action: 'create', label: doc.title.trim() || 'Document sans titre' });
+  });
+}
+
+export async function deleteDoc(doc: Doc): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    await db.settings.delete(DOC_KEY + doc.id);
+    await log({ entity: 'document', entityId: doc.id, action: 'delete', label: doc.title.trim() || 'Document sans titre' });
+  });
 }
 
 /* ---------- Pays visités ---------- */

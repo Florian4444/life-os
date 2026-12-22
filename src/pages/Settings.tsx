@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { db } from '../db/db';
 import { backupStatus, download, importAll, saveBackupFile, toCSV, validateBackup, wipeAll } from '../db/backup';
 import { loadDemo } from '../db/demo';
-import { getVisited, log } from '../db/repo';
+import { getDocs, getVisited, log } from '../db/repo';
 import { Switch, TimePicker } from '../components/controls';
 import { Page } from '../components/layout';
 import { Card, Field, Modal, Seg, Stepper, useConfirm, useToast } from '../components/ui';
@@ -185,7 +185,7 @@ export default function SettingsPage() {
               <button className="btn" onClick={async () => { await wipeAll(true); await setPrefs({ demo: false }); await log({ entity: 'data', action: 'reset', label: 'Données d\'exemple effacées' }); toast('Données d\'exemple effacées : à vous de jouer'); }}>Effacer les données d'exemple</button>
             ) : (
               <button className="btn" onClick={async () => {
-                if ((await db.tasks.count()) + (await db.habits.count()) + (await db.goals.count()) + Object.keys(await getVisited()).length > 0) { toast('L\'exemple ne se charge que si tout est vide : vos données ne seront pas mélangées.'); return; }
+                if ((await db.tasks.count()) + (await db.habits.count()) + (await db.goals.count()) + Object.keys(await getVisited()).length + (await getDocs()).length > 0) { toast('L\'exemple ne se charge que si tout est vide : vos données ne seront pas mélangées.'); return; }
                 await loadDemo(); await setPrefs({ demo: true }); toast('Données d\'exemple chargées');
               }}>Charger des données d'exemple</button>
             )}

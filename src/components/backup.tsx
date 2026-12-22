@@ -3,6 +3,7 @@ import { ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { backupStatus, saveBackupFile } from '../db/backup';
 import { db } from '../db/db';
+import { getDocs } from '../db/repo';
 import { usePrefs } from '../lib/settings';
 import { useToast } from './ui';
 
@@ -14,6 +15,7 @@ export function useBackupReminder(): { due: boolean; days: number | null } {
   const prefs = usePrefs();
   const filled = useLiveQuery(async () => {
     for (const t of [db.tasks, db.goals, db.habits, db.journal, db.health, db.notes, db.books]) if (await t.count()) return true;
+    if ((await getDocs()).length) return true;
     return false;
   }, []);
   if (!prefs || prefs.demo || !filled) return { due: false, days: null };

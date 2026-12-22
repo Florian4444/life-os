@@ -1,6 +1,6 @@
 import { Check, Minus, Plus, Search, Star, X } from 'lucide-react';
 import {
-  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { AreaId, Priority } from '../db/schema';
@@ -205,6 +205,17 @@ export function AutoText({ value, scope, onSave, placeholder, label, multiline }
   const save = useDebouncedSave((x: { scope: string; v: string }) => onSave(x.scope, x.v), 500, scope);
   const props = { placeholder, 'aria-label': label, value: v, onChange: (e: { target: { value: string } }) => { setV(e.target.value); save({ scope, v: e.target.value }); } };
   return multiline ? <textarea className="textarea" {...props} /> : <input className="input" {...props} />;
+}
+
+/** Zone de texte sans cadre qui grandit avec son contenu (le double invisible en `::after` donne la hauteur). */
+export function GrowText({ value, onChange, label, ...rest }: {
+  value: string; onChange: (v: string) => void; label: string;
+} & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange' | 'aria-label'>) {
+  return (
+    <div className="grow-text" data-value={value || rest.placeholder || ''}>
+      <textarea rows={1} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+    </div>
+  );
 }
 
 /* ---------- Modale ---------- */

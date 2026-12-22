@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 46 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités) et un parcours de bout en bout dans Chromium.
+- **Tests** : 55 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, tableaux, lecture et disposition des schémas) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -54,6 +54,8 @@ life-os/
 │   │   ├── stats.ts            scores, régularité, analyses par domaine
 │   │   ├── coach.ts            recommandations, bilan, organisation de la semaine
 │   │   ├── journal.ts          amorces d'écriture tirées de la journée
+│   │   ├── docs.ts             documents : blocs, tableaux, lecture d'un contenu Notion ou Mermaid
+│   │   ├── diagram.ts          disposition automatique d'un schéma (dagre)
 │   │   ├── checkin.ts          ce qui reste à noter dans la journée
 │   │   ├── mood.ts             humeur du jour, commune à Santé et au Journal
 │   │   ├── countries.ts        197 pays et 39 territoires, décompte par continent
@@ -64,6 +66,8 @@ life-os/
 │   │   └── settings.ts         préférences et widgets
 │   ├── components/             design system, graphiques, éditeurs, mise en page
 │   │   ├── WorldMap.tsx        carte interactive : clic, glisser, zoom, pincement
+│   │   ├── DocTable.tsx        tableau modifiable
+│   │   ├── DocDiagram.tsx      schéma modifiable
 │   │   ├── measures.tsx        mesures du jour, communes au Point du jour et à Santé
 │   │   ├── controls.tsx        liste, date, heure, nombre, curseur, interrupteur (clavier compris)
 │   │   └── icons.tsx           icônes d'humeur, d'énergie, de priorité ; emoji d'habitude → icône (la base garde l'emoji)
@@ -86,7 +90,7 @@ life-os/
 | `journal` | une page par jour : texte libre + réussites, leçons, gratitude, priorité de demain ; l'humeur se note désormais dans `health`, les anciennes (`mood`) restent lues pour les jours où `health` n'en a pas | date |
 | `reviews` | bilans hebdomadaires | lundi de la semaine |
 | `history` | journal de toutes les actions (créations, réalisations, suppressions) | auto |
-| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) | clé |
+| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; un document par ligne (clés `doc:…`) | clé |
 
 Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, Relations, Finances) relient tâches, objectifs, habitudes et temps : c'est ce qui permet l'analyse « progrès par domaine ».
 
@@ -105,6 +109,7 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 | **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, activité, eau, note), temps consacré, évolution 7/30/90 jours, dont le graphique « Humeur et énergie » | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
 | **Développement** | vue d'ensemble (en cours, objectifs liés, compétences, dernières réflexions), puis livres, formations, compétences (niveau actuel/visé), réflexions et bilans | progression de lecture, notes, historique de niveau |
 | **Journal** | page du jour (texte libre, amorces, 4 questions, humeur partagée avec Santé et lien vers son historique, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
+| **Documents** | pages faites de blocs : titre, texte, tableau, schéma à cases reliées ; recherche | cases modifiables sur place, collage depuis un tableur, tri, export CSV ; les cases d'un schéma se placent seules, on les relie en les touchant ; « Coller depuis Notion » reconnaît tableaux et schémas Mermaid ; suppressions annulables |
 | **Voyages** | carte du monde en pixels, pays visités, part du monde, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; zoom par continent, glisser, pincer ; liste cochable au clavier ; annulable |
 | **Statistiques** | régularité, taux de réalisation, habitudes les plus suivies, évolution quotidienne/hebdomadaire/mensuelle, répartition du temps, progrès par domaine | un filtre de période pour toute la page, infobulles au survol et au clavier, **vue tableau** |
 | **Coach** | conseils, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic, annulables |

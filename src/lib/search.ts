@@ -1,9 +1,11 @@
 import { db } from '../db/db';
+import { getDocs } from '../db/repo';
+import { docText } from './docs';
 import { fmtLong } from './dates';
 import { excerpt, matches } from './text';
 
 export interface SearchResult {
-  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence';
+  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence' | 'Document';
   id: string;
   title: string;
   subtitle?: string;
@@ -12,9 +14,9 @@ export interface SearchResult {
 
 export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> {
   if (q.trim().length < 2) return [];
-  const [tasks, goals, habits, journal, notes, books, learnings, skills] = await Promise.all([
+  const [tasks, goals, habits, journal, notes, books, learnings, skills, docs] = await Promise.all([
     db.tasks.toArray(), db.goals.toArray(), db.habits.toArray(), db.journal.toArray(), db.notes.toArray(),
-    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(),
+    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(), getDocs(),
   ]);
   const out: SearchResult[] = [];
   for (const t of tasks) if (matches(q, t.title, t.notes)) out.push({
@@ -32,5 +34,6 @@ export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> 
   for (const b of books) if (matches(q, b.title, b.author, b.notes)) out.push({ type: 'Livre', id: b.id, title: b.title, subtitle: b.author, to: '/growth?tab=books' });
   for (const l of learnings) if (matches(q, l.title, l.provider, l.notes)) out.push({ type: 'Formation', id: l.id, title: l.title, subtitle: l.provider, to: '/growth?tab=learning' });
   for (const s of skills) if (matches(q, s.name)) out.push({ type: 'Compétence', id: s.id, title: s.name, to: '/growth?tab=skills' });
+  for (const d of docs) if (matches(q, d.title, docText(d))) out.push({ type: 'Document', id: d.id, title: d.title.trim() || 'Sans titre', subtitle: excerpt(docText(d), q), to: `/documents/${d.id}` });
   return out.slice(0, limit);
 }

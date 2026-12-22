@@ -1,6 +1,6 @@
 import {
   BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
-  NotebookPen, Plus, Search, Settings, Sun, Target,
+  NotebookPen, Plus, Search, Settings, Sun, Table2, Target,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -8,6 +8,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { Task } from '../db/schema';
 import { searchAll, type SearchResult } from '../lib/search';
 import { useIsMobile } from '../lib/hooks';
+import { uid } from '../lib/id';
 import { setPrefs, usePrefs } from '../lib/settings';
 import { norm } from '../lib/text';
 import { useBackupReminder } from './backup';
@@ -26,6 +27,7 @@ export const NAV: { to: string; label: string; short?: string; icon: typeof Sear
   { to: '/health', label: 'Santé & énergie', short: 'Santé', icon: HeartPulse },
   { to: '/growth', label: 'Développement', icon: BookOpen },
   { to: '/journal', label: 'Journal', icon: NotebookPen },
+  { to: '/documents', label: 'Documents', icon: Table2 },
   { to: '/travel', label: 'Voyages', icon: Earth },
   { to: '/analytics', label: 'Statistiques', icon: BarChart3 },
   { to: '/coach', label: 'Coach', icon: Bot },
@@ -143,6 +145,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { label: 'Nouvelle habitude', icon: Flame, run: () => open({ kind: 'habit' }) },
     { label: 'Écrire dans le journal', icon: NotebookPen, run: () => nav('/journal') },
     { label: 'Faire le point du jour : sommeil, humeur, habitudes', icon: ClipboardCheck, run: () => nav('/checkin') },
+    { label: 'Nouveau document', icon: Table2, run: () => nav(`/documents/${uid()}`) },
     { label: 'Marquer un pays visité', icon: Earth, run: () => nav('/travel') },
     ...NAV.map((n) => ({ label: `Aller à : ${n.label}`, icon: n.icon, run: () => nav(n.to) })),
   ], [nav, open]);
@@ -170,7 +173,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <span className="kbd">Échap</span>
         </div>
         <div className="palette-list">
-          {!items.length && <div className="empty"><strong>Aucun résultat</strong><p className="small">Essayez un autre mot (tâches, objectifs, journal, notes, livres…).</p></div>}
+          {!items.length && <div className="empty"><strong>Aucun résultat</strong><p className="small">Essayez un autre mot (tâches, objectifs, journal, notes, documents…).</p></div>}
           {items.map((it, k) => (
             <div key={it.key}>
               {(k === 0 || (items[k - 1].type === 'Action') !== (it.type === 'Action'))

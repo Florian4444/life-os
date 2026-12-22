@@ -12,7 +12,7 @@ import { count, matches } from '../lib/text';
 
 const ENTITY: Record<HistoryEvent['entity'], string> = {
   task: 'Tâche', goal: 'Objectif', habit: 'Habitude', book: 'Livre', learning: 'Formation', skill: 'Compétence',
-  note: 'Note', journal: 'Journal', health: 'Santé', review: 'Bilan', country: 'Pays', data: 'Données',
+  note: 'Note', journal: 'Journal', health: 'Santé', review: 'Bilan', country: 'Pays', document: 'Document', data: 'Données',
 };
 const ACTION: Record<HistoryEvent['action'], string> = {
   create: 'ajout', update: 'progrès', complete: 'réalisation', reopen: 'réouverture', delete: 'suppression', import: 'import', reset: 'réinitialisation',
