@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ClipboardPaste, FileText, Heading, Network, Search, Table2, Trash2, Type } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { deleteDoc, getDoc, getDocs, saveDoc } from '../db/repo';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { deleteDoc, getCovers, getDoc, getDocs, saveDoc, setCover } from '../db/repo';
 import { DocDiagram } from '../components/DocDiagram';
 import { DocTable, Tool } from '../components/DocTable';
 import { Page } from '../components/layout';
@@ -60,6 +60,7 @@ const kindOf = (b: Block) => KINDS.find((k) => k.type === b.type)!.label;
 
 function Editor({ id }: { id: string }) {
   const nav = useNavigate();
+  const back = useLocation().state?.from === 'projects' ? { to: '/projects', label: 'Projets IA' } : { to: '/documents', label: 'Tous les documents' };
   const toast = useToast();
   const { confirm, node } = useConfirm();
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -110,9 +111,10 @@ function Editor({ id }: { id: string }) {
     if (!doc || !(await confirm('Supprimer ce document et tout son contenu ?'))) return;
     gone.current = true;
     const last = current.current!;
+    const cover = (await getCovers())[id];
     await deleteDoc(last);
-    nav('/documents', { replace: true });
-    toast('Document supprimé', { label: 'Annuler', run: () => saveDoc(last) });
+    nav(back.to, { replace: true });
+    toast('Document supprimé', { label: 'Annuler', run: async () => { await saveDoc(last); await setCover(id, cover); } });
   };
   // Un bloc ajouté est amené à l'écran, prêt à être rempli.
   useEffect(() => {
@@ -129,7 +131,7 @@ function Editor({ id }: { id: string }) {
     <Page title="Documents" add={null}>
       <div className={`doc ${organizing ? 'organizing' : ''}`} ref={root}>
         <div className="row between doc-top">
-          <Link to="/documents" className="more"><ArrowLeft size={14} aria-hidden />Tous les documents</Link>
+          <Link to={back.to} className="more"><ArrowLeft size={14} aria-hidden />{back.label}</Link>
           <span className="grow" />
           {(doc.updatedAt > 0 || !saved || !isBlank(doc)) && <span className="tiny muted row gap-4" aria-live="polite">{saved ? <><Check size={13} aria-hidden />Enregistré</> : 'Enregistrement…'}</span>}
           {doc.blocks.length > 0 && <button type="button" className={`btn sm ${organizing ? 'on' : ''}`} aria-pressed={organizing} onClick={() => setOrganizing(!organizing)}>{organizing ? 'Terminer' : 'Organiser'}</button>}

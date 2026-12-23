@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
+  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, GalleryHorizontalEnd, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
   NotebookPen, Plus, Search, Settings, Sun, Table2, Target,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -27,6 +27,7 @@ export const NAV: { to: string; label: string; short?: string; icon: typeof Sear
   { to: '/health', label: 'Santé & énergie', short: 'Santé', icon: HeartPulse },
   { to: '/growth', label: 'Développement', icon: BookOpen },
   { to: '/journal', label: 'Journal', icon: NotebookPen },
+  { to: '/projects', label: 'Projets IA', icon: GalleryHorizontalEnd },
   { to: '/documents', label: 'Documents', icon: Table2 },
   { to: '/travel', label: 'Voyages', icon: Earth },
   { to: '/analytics', label: 'Statistiques', icon: BarChart3 },

@@ -19,6 +19,7 @@ const Habits = lazy(() => import('./pages/Habits'));
 const Health = lazy(() => import('./pages/Health'));
 const Growth = lazy(() => import('./pages/Growth'));
 const Journal = lazy(() => import('./pages/Journal'));
+const Projects = lazy(() => import('./pages/Projects'));
 const Documents = lazy(() => import('./pages/Documents'));
 const Travel = lazy(() => import('./pages/Travel'));
 const Analytics = lazy(() => import('./pages/Analytics'));
@@ -122,6 +123,7 @@ function Shell() {
             <Route path="/health" element={<Health />} />
             <Route path="/growth" element={<Growth />} />
             <Route path="/journal" element={<Journal />} />
+            <Route path="/projects" element={<Projects />} />
             <Route path="/documents/:id?" element={<Documents />} />
             <Route path="/travel" element={<Travel />} />
             <Route path="/analytics" element={<Analytics />} />

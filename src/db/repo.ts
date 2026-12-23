@@ -39,9 +39,24 @@ export async function saveDoc(doc: Doc): Promise<void> {
 
 export async function deleteDoc(doc: Doc): Promise<void> {
   await db.transaction('rw', [db.settings, db.history], async () => {
-    await db.settings.delete(DOC_KEY + doc.id);
+    await db.settings.bulkDelete([DOC_KEY + doc.id, COVER_KEY + doc.id]);
     await log({ entity: 'document', entityId: doc.id, action: 'delete', label: doc.title.trim() || 'Document sans titre' });
   });
+}
+
+/* ---------- Photos des projets ---------- */
+
+// À part du document : elles ne sont pas réécrites à chaque lettre tapée, et suivent aussi les sauvegardes.
+const COVER_KEY = 'cover:';
+
+export async function getCovers(): Promise<Record<string, string>> {
+  const rows = await db.settings.where('key').startsWith(COVER_KEY).toArray();
+  return Object.fromEntries(rows.map((r) => [r.key.slice(COVER_KEY.length), r.value as string]));
+}
+
+export async function setCover(docId: string, src: string | undefined): Promise<void> {
+  if (src) await db.settings.put({ key: COVER_KEY + docId, value: src });
+  else await db.settings.delete(COVER_KEY + docId);
 }
 
 /* ---------- Pays visités ---------- */
