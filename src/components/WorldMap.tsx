@@ -1,4 +1,4 @@
-import { Earth, ZoomIn, ZoomOut } from 'lucide-react';
+import { Earth, Globe2, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useIsMobile } from '../lib/hooks';
 import { COUNTRIES, COUNTRY, type ContinentId } from '../lib/countries';
@@ -17,9 +17,9 @@ for (const line of MAP.trim().split('\n')) {
   while (row.length < COLS) row.push(null);
   GRID.push(...row);
 }
-const at = (x: number, y: number) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? null : GRID[y * COLS + x]);
+export const at = (x: number, y: number) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? null : GRID[y * COLS + x]);
 
-const SHAPES = new Map<string, Shape>();
+export const SHAPES = new Map<string, Shape>();
 for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
   const code = at(x, y);
   if (!code) continue;
@@ -38,11 +38,11 @@ for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
 }
 const BORDERS = [...SHAPES.values()].map((s) => s.border).join('');
 /** Pays d'un ou deux pixels : grossis à l'écran pour rester visibles et cliquables. */
-const TINY = COUNTRIES.filter((c) => (SHAPES.get(c.code)?.size ?? 0) <= 2);
-const center = (code: string): [number, number] => { const [a, b, c, d] = SHAPES.get(code)!.box; return [(a + c) / 2, (b + d) / 2]; };
+export const TINY = COUNTRIES.filter((c) => (SHAPES.get(c.code)?.size ?? 0) <= 2);
+export const center = (code: string): [number, number] => { const [a, b, c, d] = SHAPES.get(code)!.box; return [(a + c) / 2, (b + d) / 2]; };
 
-type Region = 'world' | ContinentId;
-const REGIONS: { id: Region; label: string; frame: string[] }[] = [
+export type Region = 'world' | ContinentId;
+export const REGIONS: { id: Region; label: string; frame: string[] }[] = [
   { id: 'world', label: 'Monde', frame: [] },
   { id: 'europe', label: 'Europe', frame: ['IS', 'PT', 'GR', 'FI', 'UA', 'CY'] },
   { id: 'africa', label: 'Afrique', frame: ['TN', 'SN', 'ZA', 'SO', 'MU'] },
@@ -61,7 +61,7 @@ const Lands = memo(function Lands({ visited }: { visited: ReadonlySet<string> })
 });
 
 /** À la souris, un clic coche le pays. Au doigt, un appui le désigne et un bouton confirme : les pays sont petits. */
-export function WorldMap({ visited, onToggle }: { visited: ReadonlySet<string>; onToggle: (code: string) => void }) {
+export function WorldMap({ visited, onToggle, onGlobe }: { visited: ReadonlySet<string>; onToggle: (code: string) => void; onGlobe: () => void }) {
   const mobile = useIsMobile();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -211,8 +211,6 @@ export function WorldMap({ visited, onToggle }: { visited: ReadonlySet<string>; 
   const mark = tip?.code ?? picked;
   const small = useMemo(() => new Set(TINY.map((c) => c.code)), []);
   const dot = (code: string, min: number) => { const [cx, cy] = center(code); const s = Math.max(1, min / px); return `M${cx - s / 2} ${cy - s / 2}h${s}v${s}h${-s}z`; };
-  const name = (code: string) => COUNTRY.get(code)?.name ?? '';
-  const sel = picked ? COUNTRY.get(picked) : undefined;
   const options = REGIONS.map((r) => ({ id: r.id, label: r.label }));
 
   const zoomButtons = (
@@ -220,6 +218,7 @@ export function WorldMap({ visited, onToggle }: { visited: ReadonlySet<string>; 
       <button type="button" className="btn icon" onClick={() => glide(zoomAt(1.8, { x: size.w / 2, y: size.h / 2 }))} disabled={v.zoom >= MAX_ZOOM - 0.01} aria-label="Zoomer" title="Zoomer"><ZoomIn size={17} /></button>
       <button type="button" className="btn icon" onClick={() => glide(zoomAt(1 / 1.8, { x: size.w / 2, y: size.h / 2 }))} disabled={v.zoom <= 1.01} aria-label="Dézoomer" title="Dézoomer"><ZoomOut size={17} /></button>
       <button type="button" className="btn icon" onClick={() => show('world')} disabled={v.zoom <= 1.01} aria-label="Voir le monde entier" title="Voir le monde entier"><Earth size={17} /></button>
+      <button type="button" className="btn icon" onClick={onGlobe} aria-label="Voir le globe" title="Voir le globe"><Globe2 size={17} /></button>
     </div>
   );
   return (
@@ -236,27 +235,40 @@ export function WorldMap({ visited, onToggle }: { visited: ReadonlySet<string>; 
           {TINY.filter((c) => px < (visited.has(c.code) ? 6 : 3)).map((c) => <path key={c.code} d={dot(c.code, visited.has(c.code) ? 6 : 3)} className={visited.has(c.code) ? 'land on' : 'land'} />)}
           {mark && SHAPES.has(mark) && <path d={small.has(mark) && px < 9 ? dot(mark, 9) : SHAPES.get(mark)!.land} className={`aimed ${visited.has(mark) ? 'on' : ''}`} />}
         </svg>
-        {tip && (
-          <div className="map-tip" style={{ left: Math.max(90, Math.min(size.w - 90, tip.x)), top: tip.y }} data-below={tip.y < 70 || undefined}>
-            <strong>{name(tip.code)}</strong><span>{visited.has(tip.code) ? 'Visité' : 'Cliquer pour cocher'}</span>
-          </div>
-        )}
+        {tip && <MapTip code={tip.code} x={tip.x} y={tip.y} width={size.w} on={visited.has(tip.code)} />}
         {mobile && zoomButtons}
       </div>
-      <div className="world-foot">
-        {sel ? (
-          <div className="picked" role="status">
-            <span className="grow"><strong>{sel.name}</strong><span className="tiny muted">{visited.has(sel.code) ? 'Visité' : 'Pas encore visité'}</span></span>
-            <button type="button" className={`btn ${visited.has(sel.code) ? '' : 'primary'}`} onClick={() => onToggle(sel.code)}>{visited.has(sel.code) ? 'Retirer' : 'Marquer comme visité'}</button>
-          </div>
-        ) : (
-          <>
-            <span className="key"><i className="on" />Visité</span>
-            <span className="key"><i />À découvrir</span>
-            <span className="tiny muted hint">{mobile ? 'Touchez un pays pour le choisir' : 'Cliquez sur un pays pour le cocher, glissez pour vous déplacer'}</span>
-          </>
-        )}
-      </div>
+      <MapFoot picked={picked} visited={visited} onToggle={onToggle} hint={mobile ? 'Touchez un pays pour le choisir' : 'Cliquez sur un pays pour le cocher, glissez pour vous déplacer'} />
     </section>
+  );
+}
+
+export function MapTip({ code, x, y, width, on }: { code: string; x: number; y: number; width: number; on: boolean }) {
+  return (
+    <div className="map-tip" style={{ left: Math.max(90, Math.min(width - 90, x)), top: y }} data-below={y < 70 || undefined}>
+      <strong>{COUNTRY.get(code)?.name}</strong><span>{on ? 'Visité' : 'Cliquer pour cocher'}</span>
+    </div>
+  );
+}
+
+/** Sous la carte ou le globe : la légende, ou le pays choisi au doigt et son bouton. */
+export function MapFoot({ picked, visited, onToggle, hint }: { picked: string | null; visited: ReadonlySet<string>; onToggle: (code: string) => void; hint: string }) {
+  const sel = picked ? COUNTRY.get(picked) : undefined;
+  const on = !!sel && visited.has(sel.code);
+  return (
+    <div className="world-foot">
+      {sel ? (
+        <div className="picked" role="status">
+          <span className="grow"><strong>{sel.name}</strong><span className="tiny muted">{on ? 'Visité' : 'Pas encore visité'}</span></span>
+          <button type="button" className={`btn ${on ? '' : 'primary'}`} onClick={() => onToggle(sel.code)}>{on ? 'Retirer' : 'Marquer comme visité'}</button>
+        </div>
+      ) : (
+        <>
+          <span className="key"><i className="on" />Visité</span>
+          <span className="key"><i />À découvrir</span>
+          <span className="tiny muted hint">{hint}</span>
+        </>
+      )}
+    </div>
   );
 }

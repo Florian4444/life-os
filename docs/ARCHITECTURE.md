@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 58 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, tableaux, lecture et disposition des schémas) et un parcours de bout en bout dans Chromium.
+- **Tests** : 63 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, tableaux, lecture et disposition des schémas) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -60,12 +60,14 @@ life-os/
 │   │   ├── mood.ts             humeur du jour, commune à Santé et au Journal
 │   │   ├── countries.ts        197 pays et 39 territoires, décompte par continent
 │   │   ├── world-map.ts        carte du monde en pixels (générée par scripts/build-world.mjs)
+│   │   ├── globe.ts            de la carte à la sphère et retour, points des terres, rotation
 │   │   ├── search.ts           recherche globale
 │   │   ├── notifications.ts    rappels locaux
 │   │   ├── security.ts         code PBKDF2, stockage persistant
 │   │   └── settings.ts         préférences et widgets
 │   ├── components/             design system, graphiques, éditeurs, mise en page
-│   │   ├── WorldMap.tsx        carte interactive : clic, glisser, zoom, pincement
+│   │   ├── Globe.tsx           globe de verre en points, dessiné sur un canevas ; une tour par pays autour
+│   │   ├── WorldMap.tsx        la même carte à plat : clic, glisser, zoom, pincement
 │   │   ├── DocTable.tsx        tableau modifiable
 │   │   ├── DocDiagram.tsx      schéma modifiable
 │   │   ├── measures.tsx        mesures du jour, communes au Point du jour et à Santé
@@ -110,7 +112,7 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 | **Développement** | vue d'ensemble (en cours, objectifs liés, compétences, dernières réflexions), puis livres, formations, compétences (niveau actuel/visé), réflexions et bilans | progression de lecture, notes, historique de niveau |
 | **Journal** | page du jour (texte libre, amorces, 4 questions, humeur partagée avec Santé et lien vers son historique, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
 | **Documents** | pages faites de blocs : titre, texte, tableau, schéma à cases reliées ; recherche | cases modifiables sur place, jusqu'à trois colonnes dans la largeur d'un téléphone, collage depuis un tableur, tri, export CSV ; les cases d'un schéma se placent seules, on les relie en les touchant ; le schéma tient dans la largeur de l'écran ; légende commune aux schémas d'un document ; « Coller depuis Notion » reconnaît tableaux et schémas Mermaid ; suppressions annulables |
-| **Voyages** | carte du monde en pixels, pays visités, part du monde, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; zoom par continent, glisser, pincer ; liste cochable au clavier ; annulable |
+| **Voyages** | globe en points (ou carte à plat, d'un bouton), une tour par pays autour, allumée s'il est visité, pays visités, part du monde, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; glisser pour tourner, pincer, vue par continent ; rotation lente au repos, coupée si l'appareil demande moins de mouvement ; liste cochable au clavier ; annulable |
 | **Statistiques** | régularité, taux de réalisation, habitudes les plus suivies, évolution quotidienne/hebdomadaire/mensuelle, répartition du temps, progrès par domaine | un filtre de période pour toute la page, infobulles au survol et au clavier, **vue tableau** |
 | **Coach** | conseils, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic, annulables |
 | **Historique** | toutes les actions, groupées par jour | filtres et recherche |

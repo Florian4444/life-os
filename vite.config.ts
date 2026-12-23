@@ -5,5 +5,5 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  build: { target: 'es2022', sourcemap: false },
+  build: { target: 'es2022', cssTarget: ['chrome111', 'safari16.2', 'firefox113'], sourcemap: false },
 });

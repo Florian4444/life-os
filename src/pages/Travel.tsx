@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { getVisited, setVisited } from '../db/repo';
 import { Page } from '../components/layout';
 import { CheckBox, Empty, Progress, SearchField, Seg, Stats, useToast } from '../components/ui';
+import { Globe } from '../components/Globe';
 import { WorldMap } from '../components/WorldMap';
 import { CONTINENTS, COUNTRIES, COUNTRY, TOTAL, searchCountries, travelStats, type ContinentId, type Country } from '../lib/countries';
 
@@ -15,6 +16,7 @@ export default function Travel() {
   const visited = useMemo(() => (data ? new Set(Object.keys(data).filter((c) => COUNTRY.has(c))) : NONE), [data]);
   const stats = useMemo(() => travelStats(visited), [visited]);
   const [filter, setFilter] = useState<'all' | 'visited'>('all');
+  const [flat2d, setFlat2d] = useState(false);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<ReadonlySet<ContinentId>>(new Set());
 
@@ -31,15 +33,16 @@ export default function Travel() {
   const list = searchCountries(q, filter === 'visited' ? COUNTRIES.filter((c) => visited.has(c.code)) : COUNTRIES);
   const flat = searching || filter === 'visited'; // liste courte : tout est déplié
   const share = (stats.countries / TOTAL) * 100;
+  const figures = [
+    { label: 'Pays visités', value: <>{stats.countries}<small> sur {TOTAL}</small></> },
+    { label: 'Part des pays', value: `${share > 0 && share < 1 ? '< 1' : Math.round(share)} %` },
+    { label: 'Continents', value: <>{stats.continents}<small> sur {CONTINENTS.length}</small></> },
+    { label: 'Territoires', value: stats.territories },
+  ];
   return (
     <Page title="Voyages" sub={visited.size ? 'Le monde que vous avez parcouru' : 'Cochez les pays que vous avez visités'} add={null}>
-      <Stats items={[
-        { label: 'Pays visités', value: <>{stats.countries}<small> sur {TOTAL}</small></> },
-        { label: 'Part des pays', value: `${share > 0 && share < 1 ? '< 1' : Math.round(share)} %` },
-        { label: 'Continents', value: <>{stats.continents}<small> sur {CONTINENTS.length}</small></> },
-        { label: 'Territoires', value: stats.territories },
-      ]} />
-      <WorldMap visited={visited} onToggle={toggle} />
+      {flat2d ? <><Stats items={figures} /><WorldMap visited={visited} onToggle={toggle} onGlobe={() => setFlat2d(false)} /></>
+        : <Globe visited={visited} onToggle={toggle} onFlat={() => setFlat2d(true)} stats={figures} />}
       <div className="filters travel-filters">
         <Seg label="Pays affichés" value={filter} onChange={setFilter} options={[{ id: 'all', label: 'Tous les pays' }, { id: 'visited', label: 'Visités' }]} />
         <SearchField label="Rechercher un pays" value={q} onChange={setQ} />
@@ -48,7 +51,7 @@ export default function Travel() {
         <div className="card">
           {searching
             ? <Empty icon={<Earth size={20} />} title="Aucun pays trouvé" action={<button className="btn sm" onClick={() => { setQ(''); setFilter('all'); }}>Tout afficher</button>} />
-            : <Empty icon={<Earth size={20} />} title="Aucun pays coché">Cochez un pays sur la carte ou dans la liste complète.</Empty>}
+            : <Empty icon={<Earth size={20} />} title="Aucun pays coché">Cochez un pays sur le globe ou dans la liste complète.</Empty>}
         </div>
       ) : (
         <div className="card continents">
