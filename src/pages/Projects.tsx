@@ -32,7 +32,7 @@ export default function Projects() {
         </div>
       )}
       {!!data?.docs.length && <Deck {...data} />}
-      {!!data && data.docs.length > 3 && (
+      {!!data?.docs.length && (
         <section className="card" aria-labelledby="all-projects">
           <h2 className="card-title" id="all-projects">Tous les projets</h2>
           <div className="deck-grid">
