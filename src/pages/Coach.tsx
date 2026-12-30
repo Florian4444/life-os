@@ -76,7 +76,7 @@ function Analysis() {
       </div>
       <Card title="Ce que le coach regarde" icon={<ShieldCheck size={17} />}>
         <dl className="facts">{sources.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
-        <p className="small muted mt-16">Chaque conseil cite les chiffres sur lesquels il repose. Le coach ne lit que ce que vous avez saisi ici, n'invente rien, et rien ne quitte votre appareil.</p>
+        <p className="small muted mt-16">Chaque conseil cite les chiffres sur lesquels il repose. Le coach ne lit que ce que vous avez saisi ici, n'invente rien, et tout se calcule sur votre appareil.</p>
       </Card>
     </div>
   );

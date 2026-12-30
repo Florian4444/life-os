@@ -4,6 +4,9 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/schibsted-grotesk';
 import './styles/app.css';
 import App from './App';
+import { readInvite } from './sync/manager';
+
+readInvite();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

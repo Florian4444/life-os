@@ -1,6 +1,7 @@
 import {
   Bell, Check, Database, Download, HardDrive, LayoutGrid, Moon, ShieldCheck, Sun, Upload, User,
 } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../db/db';
@@ -16,6 +17,9 @@ import { hashPin, requestPersistence, storageInfo } from '../lib/security';
 import { WIDGETS, setPrefs, usePrefs } from '../lib/settings';
 import { dayMood, withJournalMoods } from '../lib/mood';
 import { count } from '../lib/text';
+import { SyncCard } from '../components/SyncCard';
+import { getLink } from '../sync/store';
+import { leave } from '../sync/manager';
 
 export default function SettingsPage() {
   const prefs = usePrefs();
@@ -25,10 +29,11 @@ export default function SettingsPage() {
   const [storage, setStorage] = useState<Awaited<ReturnType<typeof storageInfo>> | null>(null);
   const [pinModal, setPinModal] = useState(false);
   const [wipe, setWipe] = useState(false);
+  const linked = !!useLiveQuery(() => getLink(), []);
   const [perm, setPerm] = useState<string>(notificationsSupported() ? Notification.permission : 'unsupported');
 
   useEffect(() => { storageInfo().then(setStorage); }, []);
-  useEffect(() => { if (location.hash.includes('#data')) document.getElementById('data')?.scrollIntoView({ behavior: 'smooth' }); }, []);
+  useEffect(() => { const id = location.hash.match(/#(data|sync)$/)?.[1]; if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }, []);
   if (!prefs) return null;
 
   const exportJSON = async () => {
@@ -61,7 +66,7 @@ export default function SettingsPage() {
     try {
       const b = validateBackup(JSON.parse(await file.text()));
       const total = Object.values(b.data).reduce((a, r) => a + (r?.length ?? 0), 0);
-      if (!(await confirm(`Restaurer la sauvegarde du ${/^\d{4}-\d\d-\d\d/.test(b.exportedAt) ? fmt(b.exportedAt.slice(0, 10), 'd MMMM yyyy') : b.exportedAt} (${count(total, 'élément')}) ? Toutes les données actuelles seront remplacées.`, 'Restaurer'))) return;
+      if (!(await confirm(`Restaurer la sauvegarde du ${/^\d{4}-\d\d-\d\d/.test(b.exportedAt) ? fmt(b.exportedAt.slice(0, 10), 'd MMMM yyyy') : b.exportedAt} (${count(total, 'élément')}) ? Toutes les données actuelles seront remplacées${linked ? ', ici puis sur vos autres appareils' : ''}.`, 'Restaurer'))) return;
       await importAll(b);
       toast('Sauvegarde restaurée');
     } catch (e) {
@@ -71,7 +76,7 @@ export default function SettingsPage() {
   const backup = backupStatus(prefs.lastBackupAt);
 
   return (
-    <Page title="Réglages" sub="Tout est enregistré sur cet appareil" add={null}>
+    <Page title="Réglages" sub={linked ? 'Synchronisé entre vos appareils' : 'Tout est enregistré sur cet appareil'} add={null}>
       <div className="grid grid-2 top">
         <div className="col gap-16">
         <Card title="Profil et apparence" icon={<User size={16} />}>
@@ -144,7 +149,7 @@ export default function SettingsPage() {
               </div>
             )}
             <ul className="small muted plain">
-              <li>Vos données restent dans ce navigateur et ne sont jamais envoyées ailleurs. Aucun suivi.</li>
+              <li>{linked ? 'Vos données sont dans ce navigateur, avec une copie chiffrée en ligne que seuls vos appareils peuvent lire. Aucun suivi.' : 'Vos données restent dans ce navigateur et ne sont envoyées nulle part tant que vous n\'activez pas la synchronisation. Aucun suivi.'}</li>
               <li>Le code protège l'écran, mais ne chiffre pas les données : une personne qui utilise votre session d'ordinateur pourrait les retrouver.</li>
             </ul>
           </div>
@@ -152,6 +157,8 @@ export default function SettingsPage() {
 
         </div>
       </div>
+
+      <div className="mt-16" id="sync"><SyncCard demo={prefs.demo} /></div>
 
       <div className="mt-16" id="data">
         <Card title="Sauvegarde et données" icon={<Database size={16} />}>
@@ -185,6 +192,7 @@ export default function SettingsPage() {
               <button className="btn" onClick={async () => { await wipeAll(true); await setPrefs({ demo: false }); await log({ entity: 'data', action: 'reset', label: 'Données d\'exemple effacées' }); toast('Données d\'exemple effacées : à vous de jouer'); }}>Effacer les données d'exemple</button>
             ) : (
               <button className="btn" onClick={async () => {
+                if (linked) { toast('Impossible tant que la synchronisation est active : l\'exemple se mélangerait à vos données.'); return; }
                 if ((await db.tasks.count()) + (await db.habits.count()) + (await db.goals.count()) + Object.keys(await getVisited()).length + (await getDocs()).length > 0) { toast('L\'exemple ne se charge que si tout est vide : vos données ne seront pas mélangées.'); return; }
                 await loadDemo(); await setPrefs({ demo: true }); toast('Données d\'exemple chargées');
               }}>Charger des données d'exemple</button>
@@ -200,7 +208,8 @@ export default function SettingsPage() {
         setPinModal(false);
         toast('Code activé');
       }} />}
-      {wipe && <WipeModal onClose={() => setWipe(false)} onConfirm={async () => {
+      {wipe && <WipeModal linked={linked} onClose={() => setWipe(false)} onConfirm={async () => {
+        await leave(false); // d'abord : cet effacement ne doit pas se propager
         await wipeAll(true);
         await setPrefs({ demo: false, lastBackupAt: null });
         await log({ entity: 'data', action: 'reset', label: 'Toutes les données effacées' });
@@ -229,14 +238,14 @@ function PinSetup({ onClose, onSave }: { onClose: () => void; onSave: (pin: stri
   );
 }
 
-function WipeModal({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => void }) {
+function WipeModal({ linked, onClose, onConfirm }: { linked: boolean; onClose: () => void; onConfirm: () => void }) {
   const [txt, setTxt] = useState('');
   return (
     <Modal title="Tout effacer" onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Annuler</button>
       <button className="btn danger solid" disabled={txt.trim().toUpperCase() !== 'EFFACER'} onClick={onConfirm}>Effacer définitivement</button>
     </>}>
-      <p className="small muted">Tâches, objectifs, habitudes, santé, journal, notes et historique seront supprimés de cet appareil. Vos réglages sont conservés. Cette action est irréversible : exportez une sauvegarde avant si besoin.</p>
+      <p className="small muted">Tâches, objectifs, habitudes, santé, journal, notes et historique seront supprimés de cet appareil. Vos réglages sont conservés. Cette action est irréversible : exportez une sauvegarde avant si besoin.{linked && ' Cet appareil ne sera plus synchronisé ; vos autres appareils et la copie en ligne gardent tout.'}</p>
       <Field label="Tapez EFFACER pour confirmer"><input className="input" value={txt} onChange={(e) => setTxt(e.target.value)} /></Field>
     </Modal>
   );

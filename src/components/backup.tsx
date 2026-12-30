@@ -1,10 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ShieldAlert, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { backupStatus, saveBackupFile } from '../db/backup';
 import { db } from '../db/db';
 import { getDocs } from '../db/repo';
 import { usePrefs } from '../lib/settings';
+import { useSyncAlert } from '../sync/manager';
 import { useToast } from './ui';
 
 const SNOOZE_KEY = 'lifeos.backupSnooze';
@@ -27,6 +29,16 @@ export function BackupStrip() {
   const { due, days } = useBackupReminder();
   const toast = useToast();
   const [snoozed, setSnoozed] = useState(() => Number(localStorage.getItem(SNOOZE_KEY) ?? 0) > Date.now());
+  const sync = useSyncAlert();
+  if (sync) {
+    return (
+      <div className="strip" role="note">
+        <ShieldAlert size={16} className="warn" aria-hidden />
+        <span className="grow">{sync}</span>
+        <Link className="link" to="/settings#sync">Voir</Link>
+      </div>
+    );
+  }
   if (!due || snoozed) return null;
   return (
     <div className="strip" role="note">

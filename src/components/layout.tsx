@@ -10,6 +10,7 @@ import { searchAll, type SearchResult } from '../lib/search';
 import { useIsMobile } from '../lib/hooks';
 import { uid } from '../lib/id';
 import { setPrefs, usePrefs } from '../lib/settings';
+import { useSyncAlert } from '../sync/manager';
 import { norm } from '../lib/text';
 import { useBackupReminder } from './backup';
 import { GoalEditor, HabitEditor, TaskEditor } from './editors';
@@ -57,7 +58,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
 export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; onLock: () => void; canLock: boolean }) {
   const prefs = usePrefs();
-  const backup = useBackupReminder();
+  const alert = useSettingsAlert();
   return (
     <aside className="sidebar">
       <div className="brand"><LogoMark /><span>Life OS</span></div>
@@ -71,7 +72,7 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
       <div className="sidebar-foot">
         <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><Label long="Rechercher" /><span className="kbd">⌘K</span></button>
         <Item to="/history" label="Historique" icon={History} />
-        <Item to="/settings" label="Réglages" icon={Settings} alert={backup.due ? 'Sauvegarde à faire' : undefined} />
+        <Item to="/settings" label="Réglages" icon={Settings} alert={alert} />
         <div className="row theme-row">
           <button className="nav-link grow" onClick={() => prefs && setPrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
             aria-label="Changer de thème">
@@ -82,6 +83,12 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
       </div>
     </aside>
   );
+}
+
+function useSettingsAlert(): string | undefined {
+  const sync = useSyncAlert();
+  const { due } = useBackupReminder();
+  return sync ?? (due ? 'Sauvegarde à faire' : undefined);
 }
 
 const Label = ({ long, short = long }: { long: string; short?: string }) => <><span className="label">{long}</span><span className="label-sm">{short}</span></>;
@@ -97,7 +104,7 @@ function Item({ to, label, short, icon: Icon, alert }: { to: string; label: stri
 export function MobileNav() {
   const [more, setMore] = useState(false);
   const loc = useLocation();
-  const backup = useBackupReminder();
+  const alert = useSettingsAlert();
   const main = NAV.filter((n) => ['/', '/today', '/checkin', '/journal'].includes(n.to));
   useEffect(() => setMore(false), [loc.pathname]);
   return (
@@ -108,13 +115,13 @@ export function MobileNav() {
             <n.icon size={20} />{n.short ?? n.label}
           </NavLink>
         ))}
-        <button onClick={() => setMore(true)} aria-haspopup="dialog"><MoreHorizontal size={20} />Plus{backup.due && <i className="alert-dot" role="img" aria-label="Sauvegarde à faire" />}</button>
+        <button onClick={() => setMore(true)} aria-haspopup="dialog"><MoreHorizontal size={20} />Plus{alert && <i className="alert-dot" role="img" aria-label={alert} />}</button>
       </nav>
       {more && (
         <Modal title="Menu" onClose={() => setMore(false)}>
           <div className="menu-grid">
             {[...NAV.filter((n) => !main.includes(n)), { to: '/history', label: 'Historique', icon: History }, { to: '/settings', label: 'Réglages', icon: Settings }].map((n) => (
-              <NavLink key={n.to} to={n.to} className="btn"><n.icon size={18} /><span className="ellipsis">{n.label}</span>{n.to === '/settings' && backup.due && <i className="alert-dot" role="img" aria-label="Sauvegarde à faire" />}</NavLink>
+              <NavLink key={n.to} to={n.to} className="btn"><n.icon size={18} /><span className="ellipsis">{n.label}</span>{n.to === '/settings' && alert && <i className="alert-dot" role="img" aria-label={alert} />}</NavLink>
             ))}
           </div>
         </Modal>

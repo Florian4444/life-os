@@ -1,7 +1,7 @@
 # Life OS
 
 Tableau de bord personnel pour piloter ses journées, ses objectifs, ses habitudes et son équilibre.
-Sombre par défaut, responsive, installable, et **local-first** : vos données restent sur votre appareil.
+Sombre par défaut, responsive, installable, et **local-first** : vos données restent sur votre appareil (synchronisation chiffrée possible entre plusieurs appareils).
 
 Modules : Tableau de bord personnalisable · Aujourd'hui · Point du jour · Calendrier · Objectifs · Habitudes · Santé & énergie ·
 Développement personnel · Journal · Projets IA · Documents · Voyages · Statistiques · Coach · Historique · Réglages.
@@ -44,7 +44,9 @@ ou s'ouvre depuis un serveur local. Les chemins sont relatifs et la navigation p
 
 ## Données et confidentialité
 
-- Stockage : IndexedDB du navigateur. Aucun compte, aucun serveur, aucun traceur.
+Pour garder un téléphone et un ordinateur à jour l'un avec l'autre : Réglages, « Synchronisation ». Le service à installer est décrit dans [`worker/`](worker/README.md).
+
+- Stockage : IndexedDB du navigateur. Sans synchronisation : aucun compte, aucun serveur. Jamais de traceur.
 - Sauvegarde : Réglages › Données › Exporter (JSON complet, restaurable) ou CSV par table.
 - Verrouillage : code à 4-8 chiffres (PBKDF2), verrouillage automatique après inactivité.
   Le code protège l'accès à l'interface ; le chiffrement de la base est prévu en phase 2.

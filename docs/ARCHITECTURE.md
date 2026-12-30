@@ -12,7 +12,7 @@ Ce document répond aux cinq points de méthode demandés avant le développemen
 |---|---|---|
 | Type d'application | **SPA installable (PWA)**, sans serveur | Une seule base de code pour ordinateur, tablette et smartphone ; installable sur l'écran d'accueil ; fonctionne hors ligne. |
 | Interface | **React 19 + TypeScript strict**, Vite | Écosystème mûr, typage de bout en bout, build en moins d'une seconde. |
-| Données | **IndexedDB via Dexie 4**, requêtes réactives (`useLiveQuery`) | Les écrans se mettent à jour d'eux-mêmes après chaque écriture ; transactions atomiques ; aucune donnée ne quitte l'appareil. |
+| Données | **IndexedDB via Dexie 4**, requêtes réactives (`useLiveQuery`) | Les écrans se mettent à jour d'eux-mêmes après chaque écriture ; transactions atomiques ; rien ne quitte l'appareil, sauf copie chiffrée si la synchronisation est activée. |
 | Graphiques | **SVG maison** (`src/components/charts.tsx`) | Contrôle total du rendu (marques fines, infobulles, vue tableau), aucun poids de bibliothèque, palette validée pour le daltonisme. |
 | Glisser-déposer | **dnd-kit** | Souris, tactile **et clavier** (accessibilité). |
 | Dates | **date-fns** + locale `fr` | Semaine ISO (lundi), formats français. |
@@ -20,7 +20,7 @@ Ce document répond aux cinq points de méthode demandés avant le développemen
 
 ### Pourquoi pas un backend dès la V1 ?
 
-Un backend (comptes, base distante, synchronisation) apporte la synchronisation multi-appareils mais aussi : hébergement à payer, authentification à sécuriser, données intimes (journal, santé) stockées chez un tiers. Pour un usage personnel, **le local-first donne la meilleure confidentialité et la meilleure réactivité**, et l'export/import JSON couvre la sauvegarde. La synchronisation chiffrée de bout en bout est prévue en phase 3, sans changer le modèle de données.
+Un backend (comptes, base distante, synchronisation) apporte la synchronisation multi-appareils mais aussi : hébergement à payer, authentification à sécuriser, données intimes (journal, santé) stockées chez un tiers. Pour un usage personnel, **le local-first donne la meilleure confidentialité et la meilleure réactivité**, et l'export/import JSON couvre la sauvegarde. La synchronisation chiffrée de bout en bout, facultative, s'est ajoutée ensuite sans changer le modèle de données (voir plus bas).
 
 ### Fiabilité des données
 
@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 67 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas) et un parcours de bout en bout dans Chromium.
+- **Tests** : 88 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -38,7 +38,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 
 ```
 life-os/
-├── index.html                 CSP stricte : aucune ressource tierce
+├── index.html                 CSP stricte : aucune ressource tierce, hors service de synchronisation
 ├── public/                    manifeste PWA, icône, service worker (hors ligne)
 ├── src/
 │   ├── main.tsx / App.tsx      routes, thème, raccourcis, verrouillage, rappels
@@ -66,6 +66,12 @@ life-os/
 │   │   ├── notifications.ts    rappels locaux
 │   │   ├── security.ts         code PBKDF2, stockage persistant
 │   │   └── settings.ts         préférences et widgets
+│   ├── sync/                   synchronisation facultative
+│   │   ├── merge.ts            fusion de deux versions à partir de la dernière version commune
+│   │   ├── crypto.ts           code de liaison, clés, chiffrement
+│   │   ├── engine.ts           un tour : recevoir, fusionner, comparer, envoyer
+│   │   ├── manager.ts          quand synchroniser, relier, arrêter
+│   │   └── store.ts            suivi, dans une base séparée
 │   ├── components/             design system, graphiques, éditeurs, mise en page
 │   │   ├── Globe.tsx           globe de verre en points, dessiné sur un canevas ; une tour par pays autour
 │   │   ├── WorldMap.tsx        la même carte à plat : clic, glisser, zoom, pincement
@@ -76,8 +82,17 @@ life-os/
 │   │   └── icons.tsx           icônes d'humeur, d'énergie, de priorité ; emoji d'habitude → icône (la base garde l'emoji)
 │   ├── widgets/                widgets du tableau de bord
 │   └── pages/                  un fichier par module
+├── worker/                     service de synchronisation à installer chez Cloudflare
 └── tests/                      tests unitaires (Vitest + IndexedDB simulée)
 ```
+
+### Synchronisation
+
+- **Facultative.** Sans elle, aucun échange réseau. Le service (`worker/`) appartient à l'utilisateur et ne reçoit que du chiffré (AES-GCM ; clés dérivées d'un code de 120 bits qui reste sur les appareils).
+- **Aucune écriture de l'app n'a changé** : les modifications locales se trouvent en comparant la base à la dernière version commune, gardée dans une base à part (`life-os-sync`). Le modèle de données et les sauvegardes sont intacts.
+- **Fusion champ par champ**, blocs, étapes et cases compris. Deux textes longs modifiés des deux côtés sont gardés l'un à la suite de l'autre. Une modification l'emporte sur une suppression.
+- **Garde-fous** : si beaucoup de données disparaissent d'un appareil, rien n'est supprimé ailleurs sans réponse ; « Tout effacer » détache d'abord l'appareil ; jamais de synchronisation des données d'exemple ; rien n'est modifié pendant une saisie.
+- **Propres à chaque appareil** : thème, rappels, code de verrouillage, date de sauvegarde.
 
 ### Modèle de données
 
@@ -130,7 +145,7 @@ Transverses : **recherche globale et palette de commandes** (`⌘K` / `Ctrl+K` o
 |---|---|---|---|
 | **Coach IA** conversationnel | Un modèle de langage (API Claude d'Anthropic, par exemple) | Coach **local à règles transparentes** : il analyse vos données réelles, cite ses chiffres, n'invente rien | Phase 2 : API Claude **via un petit serveur relais** (la clé ne doit jamais être dans le navigateur), envoi d'un résumé minimal et explicite, avec consentement |
 | Notifications application fermée | Service de push web (VAPID) + serveur | Rappels locaux tant que l'app est ouverte ou installée | Phase 3 : Web Push |
-| Synchronisation multi-appareils | Stockage distant | Export/import JSON | Phase 3 : synchronisation **chiffrée de bout en bout** |
+| Synchronisation multi-appareils | Stockage distant | Synchronisation **chiffrée de bout en bout**, facultative, dans l'espace Cloudflare de l'utilisateur | – |
 | Sommeil, pas, activité automatiques | Apple Santé (HealthKit), Google Health Connect, Fitbit, Garmin, Oura… | Saisie manuelle (demandée en V1) | Phase 4 : import de fichiers d'export, puis connecteurs (HealthKit exige une app native) |
 | Calendrier externe | Google Calendar / Microsoft Graph (OAuth) | Calendrier interne | Phase 3 : import iCal (.ics) sans compte, puis OAuth |
 | Couvertures et métadonnées de livres | Open Library / Google Books | Saisie manuelle | Phase 2 (API gratuite, sans clé) |
@@ -152,7 +167,7 @@ Les 8 modules, le tableau de bord personnalisable, calendrier, recherche globale
 - Métadonnées de livres (Open Library).
 
 ### Phase 3 · Multi-appareils (3 à 4 semaines)
-- Comptes et synchronisation chiffrée de bout en bout.
+- Synchronisation chiffrée de bout en bout : **livrée** (sans compte Life OS).
 - Notifications push application fermée.
 - Import iCal, puis Google / Outlook Calendar.
 

@@ -1,0 +1,9 @@
+{
+  "name": "life-os-sync",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Service de synchronisation de Life OS : ne stocke que des données chiffrées.",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.60.0" }
+}

@@ -1,6 +1,6 @@
 import { Compass, FlaskConical } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { HashRouter, Link, Route, Routes } from 'react-router-dom';
+import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { loadDemo } from './db/demo';
 import { CommandPalette, EditorProvider, MobileNav, SearchCtx, Sidebar, useEditors } from './components/layout';
 import { ToastProvider } from './components/ui';
@@ -8,6 +8,7 @@ import { Onboarding, LockScreen } from './components/gate';
 import { checkReminders } from './lib/notifications';
 import { requestPersistence } from './lib/security';
 import { setPrefs, usePrefs } from './lib/settings';
+import { onReceived, start } from './sync/manager';
 import Dashboard from './pages/Dashboard';
 import Checkin from './pages/Checkin';
 import Today from './pages/Today';
@@ -71,6 +72,19 @@ function Shell() {
     return () => clearInterval(id);
   }, []);
 
+  // Synchronisation, si elle est activée. Une page de saisie garde son texte en mémoire :
+  // elle est rouverte quand la donnée qu'elle affiche vient d'un autre appareil.
+  const { pathname } = useLocation();
+  const path = useRef(pathname);
+  path.current = pathname;
+  const [fresh, setFresh] = useState(0);
+  useEffect(() => start(), []);
+  useEffect(() => onReceived((keys) => {
+    const doc = path.current.match(/^\/documents\/(.+)/)?.[1];
+    const shown = doc ? keys.includes(`settings\ndoc:${doc}`) : /^\/(journal|checkin|health|today)?$/.test(path.current) && keys.some((k) => /^(journal|health)\n/.test(k));
+    if (shown) setFresh((n) => n + 1);
+  }), []);
+
   // Verrouillage automatique après inactivité.
   const lockOn = !!prefs?.lock.enabled && !!prefs.lock.hash;
   useEffect(() => {
@@ -113,7 +127,7 @@ function Shell() {
             </div>
           )}
           <Suspense fallback={null}>
-          <Routes>
+          <Routes key={fresh}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/today" element={<Today />} />
             <Route path="/checkin" element={<Checkin />} />

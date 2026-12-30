@@ -1,5 +1,5 @@
 // Modèle de données du Life OS. Toutes les dates « jour » sont des clés locales AAAA-MM-JJ,
-// tous les horodatages sont des millisecondes epoch. Aucune donnée ne quitte l'appareil.
+// tous les horodatages sont des millisecondes epoch. Rien ne quitte l'appareil, sauf copie chiffrée si la synchronisation est activée.
 
 export type ID = string;
 export type DayKey = string; // AAAA-MM-JJ, heure locale

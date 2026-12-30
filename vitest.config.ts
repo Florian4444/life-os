@@ -5,5 +5,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
     setupFiles: ['tests/setup.ts'],
+    // Le service de synchronisation est testé hors de Cloudflare.
+    alias: { 'cloudflare:workers': new URL('./tests/workers-shim.ts', import.meta.url).pathname },
   },
 });
