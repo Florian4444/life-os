@@ -4,7 +4,8 @@
 export type ID = string;
 export type DayKey = string; // AAAA-MM-JJ, heure locale
 
-export type AreaId = 'health' | 'work' | 'learning' | 'relations' | 'finance' | 'personal';
+// Identifiants enregistrés avec les données : ils ne changent jamais, seuls les noms affichés (lib/areas.ts) évoluent.
+export type AreaId = 'health' | 'work' | 'learning' | 'relations' | 'finance' | 'personal' | 'renovation';
 export type Priority = 'high' | 'medium' | 'low';
 
 export interface Task {

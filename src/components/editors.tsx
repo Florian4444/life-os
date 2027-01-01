@@ -186,7 +186,7 @@ const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 export function HabitEditor({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
   const toast = useToast();
   const { confirm, node } = useConfirm();
-  const [f, setF] = useState<Partial<Habit>>(() => habit ?? { name: '', icon: '✨', area: 'health', frequency: { type: 'daily' }, reminderTime: null });
+  const [f, setF] = useState<Partial<Habit>>(() => habit ?? { name: '', icon: '✨', area: 'personal', frequency: { type: 'daily' }, reminderTime: null });
   const set = (p: Partial<Habit>) => setF((x) => ({ ...x, ...p }));
   const freq = f.frequency as HabitFrequency;
   const save = async () => {
@@ -229,7 +229,7 @@ export function HabitEditor({ habit, onClose }: { habit?: Habit; onClose: () => 
         <Seg value={freq.times} onChange={(times) => set({ frequency: { type: 'weekly', times } })} options={[1, 2, 3, 4, 5, 6].map((n) => ({ id: n, label: `${n} fois` }))} />
       )}
       <div className="grid grid-2">
-        <Field label="Domaine"><AreaSelect value={f.area ?? 'health'} onChange={(area) => set({ area })} /></Field>
+        <Field label="Domaine"><AreaSelect value={f.area ?? 'personal'} onChange={(area) => set({ area })} /></Field>
         <Field label="Rappel (facultatif)"><TimePicker label="Rappel" value={f.reminderTime ?? null} clearable onChange={(reminderTime) => set({ reminderTime })} /></Field>
       </div>
       {node}

@@ -111,7 +111,7 @@ life-os/
 | `history` | journal de toutes les actions (créations, réalisations, suppressions) | auto |
 | `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; un document par ligne (clés `doc:…`) | clé |
 
-Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, Relations, Finances) relient tâches, objectifs, habitudes et temps : c'est ce qui permet l'analyse « progrès par domaine ».
+Sept **domaines de vie** transverses (Personnel, Projets, Activités sportives, Apprentissage, Relations, Formalités, Travaux) relient tâches, objectifs, habitudes et temps : c'est ce qui permet l'analyse « progrès par domaine ».
 
 ---
 

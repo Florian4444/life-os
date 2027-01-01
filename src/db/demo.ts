@@ -47,7 +47,7 @@ export async function loadDemo(): Promise<void> {
   const at = (d: string, h = 20) => +fromKey(d) + h * 3600000;
 
   const habits: Habit[] = [
-    { name: 'Méditer 10 min', icon: '🧘', area: 'health', frequency: { type: 'daily' }, reminderTime: '07:30' },
+    { name: 'Méditer 10 min', icon: '🧘', area: 'personal', frequency: { type: 'daily' }, reminderTime: '07:30' },
     { name: 'Lire 20 pages', icon: '📖', area: 'learning', frequency: { type: 'daily' }, reminderTime: '21:00' },
     { name: 'Sport', icon: '🏃', area: 'health', frequency: { type: 'weekly', times: 3 } },
     { name: 'Pas d\'écran après 22 h', icon: '🌙', area: 'personal', frequency: { type: 'daily' } },
@@ -81,7 +81,7 @@ export async function loadDemo(): Promise<void> {
     { title: 'Lancer mon portfolio en ligne', area: 'work', scope: 'professional', horizon: 'month', pinned: true, targetDate: shiftKey(today, 10),
       steps: ['Choisir 5 projets', 'Rédiger les textes', 'Maquette', 'Mise en ligne'].map((t, i) => ({ id: uid(), title: t, done: i < 1, doneAt: i < 1 ? at(days[30]) : null })) },
     { title: 'Lire 24 livres cette année', area: 'learning', scope: 'personal', horizon: 'year', pinned: true, manualProgress: 38, steps: [] },
-    { title: 'Épargner 3 000 €', area: 'finance', scope: 'personal', horizon: 'year', manualProgress: 55, steps: [] },
+    { title: 'Épargner 3 000 €', area: 'personal', scope: 'personal', horizon: 'year', manualProgress: 55, steps: [] },
     { title: 'Appeler mes grands-parents', area: 'relations', scope: 'personal', horizon: 'week', steps: [], status: 'done', completedAt: at(days[38]) },
   ];
   const goals: Goal[] = goalsData.map((g) => ({
@@ -94,7 +94,7 @@ export async function loadDemo(): Promise<void> {
     ['Séance de course', 'health', 'medium', 45], ['Courses de la semaine', 'personal', 'low', 40],
     ['Revoir le budget du mois', 'finance', 'medium', 30], ['Cours en ligne : module suivant', 'learning', 'medium', 60],
     ['Appeler un ami', 'relations', 'low', 20], ['Rédiger le rapport trimestriel', 'work', 'high', 90],
-    ['Rangement du bureau', 'personal', 'low', 25], ['Travailler sur le portfolio', 'work', 'high', 60],
+    ['Repeindre le bureau', 'renovation', 'low', 120], ['Travailler sur le portfolio', 'work', 'high', 60],
   ];
   const tasks: Task[] = [];
   const mk = (d: string | null, i: number, extra: Partial<Task> = {}): Task => {
@@ -118,7 +118,7 @@ export async function loadDemo(): Promise<void> {
     mk(today, 5),
     mk(today, 6, { start: '18:30' }),
     { ...mk(today, 0), title: 'Dîner d\'anniversaire de Léa', kind: 'event', start: '20:00', duration: 120, area: 'relations', priority: 'high' },
-    { ...mk(shiftKey(today, 2), 0), title: 'Rendez-vous médecin', kind: 'event', start: '11:00', duration: 45, area: 'health', priority: 'high' },
+    { ...mk(shiftKey(today, 2), 0), title: 'Rendez-vous médecin', kind: 'event', start: '11:00', duration: 45, area: 'personal', priority: 'high' },
     mk(shiftKey(today, 1), 7), mk(null, 8), mk(null, 4), mk(shiftKey(today, -2), 3),
   );
 
