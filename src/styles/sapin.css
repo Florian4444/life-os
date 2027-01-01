@@ -115,6 +115,7 @@
   & .cal .pill { background: rgba(226, 245, 214, 0.15); }
   & .overlay { background: rgba(3, 18, 13, 0.68); }
   & .seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  & .seg button.on :is(.prio-tag, .prio-tag svg) { color: inherit; }
   & .switch i { background: var(--text); }
   & [aria-checked='true'] > .switch i { background: var(--on-accent); }
   & .rating button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
