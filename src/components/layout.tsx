@@ -106,7 +106,7 @@ export function MobileNav() {
   const [more, setMore] = useState(false);
   const loc = useLocation();
   const alert = useSettingsAlert();
-  const main = NAV.filter((n) => ['/', '/checkin', '/journal'].includes(n.to));
+  const main = NAV.filter((n) => ['/', '/checkin', '/calendar', '/journal'].includes(n.to));
   useEffect(() => setMore(false), [loc.pathname]);
   return (
     <>

@@ -91,7 +91,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: 'tasks-overdue', tone: 'attention', title: `${count(overdue.length, 'tâche')} en retard`,
       detail: 'Pour chacune, décidez : la replanifier, la déléguer ou la supprimer. Une liste en retard pèse plus qu\'elle ne sert.',
       basis: 'Tâches non terminées dont la date est passée.',
-      action: { label: 'Voir mes tâches', to: '/checkin' },
+      action: { label: 'Voir mes tâches', to: '/checkin#taches' },
     });
   }
 

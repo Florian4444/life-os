@@ -169,11 +169,11 @@ export function TasksWidget() {
   const shown = todo.slice(0, mobile ? 4 : 6);
   const left = todo.filter((t) => !t.done).length;
   return (
-    <WidgetCard title="À faire aujourd'hui" icon={<CheckCircle2 size={16} />} link={{ to: '/checkin', label: 'Tout voir' }} summary={left ? count(left, 'tâche') : 'Rien à faire'}>
+    <WidgetCard title="À faire aujourd'hui" icon={<CheckCircle2 size={16} />} link={{ to: '/checkin#taches', label: 'Tout voir' }} summary={left ? count(left, 'tâche') : 'Rien à faire'}>
       {shown.length ? (
         <div className="list tasks">
           {shown.map((t) => <TaskRow key={t.id} task={t} leaving={just.has(t.id)} onEdit={() => setEdit(t)} />)}
-          {todo.length > shown.length && <Link to="/checkin" className="more-line">Et {count(todo.length - shown.length, 'autre tâche')}</Link>}
+          {todo.length > shown.length && <Link to="/checkin#taches" className="more-line">Et {count(todo.length - shown.length, 'autre tâche')}</Link>}
         </div>
       ) : all && (
         <Empty title={tasks.length ? 'Tout est fait pour aujourd\'hui' : 'Aucune tâche aujourd\'hui'}

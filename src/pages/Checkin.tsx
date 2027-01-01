@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  AlertTriangle, ArrowDown, ArrowRight, CalendarArrowUp, Check, Clock, CornerDownLeft, GripVertical, Inbox, Lightbulb, ListTodo, NotebookPen, Repeat, Wand2,
+  AlertTriangle, ArrowRight, CalendarArrowUp, Check, Clock, CornerDownLeft, GripVertical, Inbox, Lightbulb, ListTodo, NotebookPen, Repeat, Wand2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -32,7 +32,7 @@ import { doneByHabit } from '../lib/stats';
 import { count } from '../lib/text';
 
 /**
- * L'unique écran de la journée : ce qu'il y a à faire, et ce qui se note chaque jour.
+ * L'unique écran de la journée : ce qui se note chaque jour, puis ce qu'il y a à faire.
  * Un jour à venir se prépare mais ne se note pas encore : seules les tâches et le planning s'affichent.
  */
 export default function Checkin() {
@@ -73,7 +73,7 @@ export default function Checkin() {
   const totalTasks = todo.length + done.length;
   const pct = totalTasks ? (done.length / totalTasks) * 100 : 0;
 
-  // Arrivée par un lien direct (« #noter », « #planning ») : une fois la page remplie, on se place au bon endroit.
+  // Arrivée par un lien direct (« #taches », « #planning »…) : une fois la page remplie, on se place au bon endroit.
   const [measured, setMeasured] = useState(false);
   const ready = !!(prefs && tasks && inbox && overdue && day) && (measured || date > today);
   useEffect(() => {
@@ -137,13 +137,48 @@ export default function Checkin() {
   ) : tasks && <Empty title={done.length ? 'Tout est terminé' : 'Aucune tâche prévue'}>{done.length ? 'Profitez-en, ou avancez sur un objectif.' : `Ajoutez ce qui compte vraiment ${isToday ? 'aujourd\'hui' : 'ce jour-là'}.`}</Empty>;
 
   const waiting = !!inbox?.length && (
-    <Card title="À planifier" icon={<Inbox size={16} />} actions={<span className="small faint tabular">{inbox.length}</span>}>
+    <Card id="a-planifier" title="À planifier" icon={<Inbox size={16} />} actions={<span className="small faint tabular">{inbox.length}</span>}>
       <div className="list tasks">
         {inbox.slice(0, 8).map((t) => (
           <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)}
             extra={<button className="btn ghost sm icon" onClick={async () => { await updateTask(t.id, { date }); toast(isToday ? 'Planifiée aujourd\'hui' : 'Planifiée ce jour'); }} title="Planifier ce jour" aria-label={`Planifier ce jour : ${t.title}`}><CalendarArrowUp size={15} /></button>} />
         ))}
         {inbox.length > 8 && <p className="small muted more-line">Et {count(inbox.length - 8, 'autre tâche')} sans date</p>}
+      </div>
+    </Card>
+  );
+
+  const toDo = (
+    <Card id="taches" title="À faire" icon={<ListTodo size={16} />}>
+      <form className="quick-add" onSubmit={(e) => { e.preventDefault(); addQuick(); }}>
+        <input className="input" placeholder="Écrire une tâche…" value={quick} onChange={(e) => setQuick(e.target.value)} aria-label="Ajout rapide d'une tâche" enterKeyHint="done" />
+        <button className="btn icon" type="submit" disabled={!quick.trim()} aria-label="Ajouter cette tâche" title="Ajouter (Entrée)"><CornerDownLeft size={16} /></button>
+      </form>
+      {list}
+      {!!done.length && (
+        <details className="done-list">
+          <summary>{done.length} {done.length > 1 ? 'terminées' : 'terminée'}</summary>
+          <div className="list tasks">{done.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
+        </details>
+      )}
+    </Card>
+  );
+  const planning = (
+    <Card title="Planning" icon={<Clock size={16} />} className="planning" id="planning">
+      <Timeline items={all} dayStart={prefs.dayStart} dayEnd={prefs.dayEnd} showNow={isToday} onEdit={setEdit} onAdd={(start) => setAdding({ date, start })} />
+    </Card>
+  );
+  const tips = (
+    <Card title="Suggestions" icon={<Lightbulb size={16} />}>
+      <div className="suggestions">
+        {suggestions.map((x) => (
+          <div key={x.text} className="suggestion">
+            <x.icon size={16} className="faint" aria-hidden />
+            <span className="grow">{x.text}</span>
+            {x.action && <button className="btn sm" onClick={x.action.run}>{x.action.label}</button>}
+          </div>
+        ))}
+        {!suggestions.length && <span className="small muted">Rien à suggérer : ajoutez des tâches pour obtenir des propositions.</span>}
       </div>
     </Card>
   );
@@ -169,42 +204,14 @@ export default function Checkin() {
         </dl>
       </section>
 
-      {mobile && !ahead && !!day?.left.length && (
-        <button className="btn to-note" onClick={() => document.getElementById('noter')?.scrollIntoView({ behavior: 'smooth' })}>Noter ma journée<ArrowDown size={16} aria-hidden /></button>
-      )}
-
-      <div className={`split day ${ahead ? 'ahead' : ''}`}>
-        <div className="col gap-16">
-          <Card title="À faire" icon={<ListTodo size={16} />}>
-            <form className="quick-add" onSubmit={(e) => { e.preventDefault(); addQuick(); }}>
-              <input className="input" placeholder="Écrire une tâche…" value={quick} onChange={(e) => setQuick(e.target.value)} aria-label="Ajout rapide d'une tâche" enterKeyHint="done" />
-              <button className="btn icon" type="submit" disabled={!quick.trim()} aria-label="Ajouter cette tâche" title="Ajouter (Entrée)"><CornerDownLeft size={16} /></button>
-            </form>
-            {list}
-            {!!done.length && (
-              <details className="done-list">
-                <summary>{done.length} {done.length > 1 ? 'terminées' : 'terminée'}</summary>
-                <div className="list tasks">{done.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
-              </details>
-            )}
-          </Card>
-
-          <Card title="Suggestions" icon={<Lightbulb size={16} />}>
-            <div className="suggestions">
-              {suggestions.map((x) => (
-                <div key={x.text} className="suggestion">
-                  <x.icon size={16} className="faint" aria-hidden />
-                  <span className="grow">{x.text}</span>
-                  {x.action && <button className="btn sm" onClick={x.action.run}>{x.action.label}</button>}
-                </div>
-              ))}
-              {!suggestions.length && <span className="small muted">Rien à suggérer : ajoutez des tâches pour obtenir des propositions.</span>}
-            </div>
-          </Card>
-          {ahead && waiting}
+      {ahead ? (
+        <div className="split day ahead">
+          {toDo}
+          {planning}
+          <div className="col gap-16">{tips}{waiting}</div>
         </div>
-
-        {!ahead && (
+      ) : (
+        <div className="split day">
           <div className="col gap-16" id="noter">
             <Card title="Comment ça va ?" actions={day && !day.left.length && <span className="tiny muted row gap-4"><Check size={13} aria-hidden />Tout est noté</span>}>
               <p className="small muted day-note">Tout est facultatif et s'enregistre au fur et à mesure.</p>
@@ -220,14 +227,11 @@ export default function Checkin() {
                 </div>
               )}
             </Card>
-            {waiting}
           </div>
-        )}
-
-        <Card title="Planning" icon={<Clock size={16} />} className="planning" id="planning">
-          <Timeline items={all} dayStart={prefs.dayStart} dayEnd={prefs.dayEnd} showNow={isToday} onEdit={setEdit} onAdd={(start) => setAdding({ date, start })} />
-        </Card>
-      </div>
+          <div className="col gap-16 doing">{toDo}{planning}{tips}</div>
+          {waiting}
+        </div>
+      )}
 
       {edit && <TaskEditor task={edit} onClose={() => setEdit(null)} />}
       {adding && <TaskEditor defaults={adding} onClose={() => setAdding(null)} />}

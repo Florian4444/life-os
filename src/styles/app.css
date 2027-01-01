@@ -256,7 +256,7 @@ svg { flex: none; }
   .date-nav .picker .grow { flex: none; }
   .toolbar .seg { display: flex; } .toolbar .seg button { flex: 1; }
   .mobile-nav {
-    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; inset: auto 0 0 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 40;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface-1) 93%, transparent); backdrop-filter: blur(24px) saturate(1.5);
     border-top: 1px solid var(--border);
   }
@@ -703,14 +703,16 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 @media (max-width: 760px) { .toasts { right: 12px; left: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); } }
 
 /* ---------- Point du jour ---------- */
-/* Deux colonnes : à faire puis planning à gauche, ce qui se note à droite. En une colonne, la saisie passe avant le planning. */
-.split.day { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-.split.day > #noter { grid-column: 2; grid-row: 1 / 3; }
-.split.day.ahead { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto; }
-#noter, #planning { scroll-margin-top: 96px; }
+/* Deux colonnes : ce qui se note à gauche, ce qu'il y a à faire à droite, les tâches sans date dans la place restante.
+   En une colonne, l'ordre du code s'applique : saisie, tâches, planning, suggestions, à planifier. */
+.split.day { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto 1fr; }
+.split.day > .doing { grid-column: 2; grid-row: 1 / 3; }
+.split.day.ahead { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.split.day.ahead > .planning { grid-column: 2; grid-row: 1 / 3; }
+#taches, #planning, #a-planifier { scroll-margin-top: 96px; }
+#noter { scroll-margin-top: 400px; } /* premier bloc de la page : on montre la page depuis son début */
 .day-note { margin: -4px 0 12px; }
 .day-words .textarea { min-height: 120px; font-size: 16px; line-height: 1.55; }
-.to-note { width: 100%; margin-bottom: 12px; }
 .day-bar { display: flex; align-items: center; gap: 36px; padding: 4px 2px 22px; }
 .day-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 22px; }
 .day-bar dl { display: flex; gap: 32px; }
@@ -730,7 +732,7 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 @media (max-width: 1080px) { .day-bar { gap: 24px; } .day-bar dl { gap: 22px; } }
 @media (max-width: 900px) {
   .split.day, .split.day.ahead { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .split.day > #noter { grid-column: auto; grid-row: auto; }
+  .split.day > .doing, .split.day.ahead > .planning { grid-column: auto; grid-row: auto; }
 }
 @media (max-width: 760px) {
   .day-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0 16px; }
