@@ -1,11 +1,12 @@
 import { db } from '../db/db';
-import { getDocs } from '../db/repo';
+import { getBirthdays, getDocs } from '../db/repo';
 import { docText } from './docs';
-import { fmtLong } from './dates';
+import { upcoming } from './birthdays';
+import { fmt, fmtLong, todayKey } from './dates';
 import { excerpt, matches } from './text';
 
 export interface SearchResult {
-  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence' | 'Document';
+  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence' | 'Document' | 'Anniversaire';
   id: string;
   title: string;
   subtitle?: string;
@@ -14,9 +15,9 @@ export interface SearchResult {
 
 export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> {
   if (q.trim().length < 2) return [];
-  const [tasks, goals, habits, journal, notes, books, learnings, skills, docs] = await Promise.all([
+  const [tasks, goals, habits, journal, notes, books, learnings, skills, docs, birthdays] = await Promise.all([
     db.tasks.toArray(), db.goals.toArray(), db.habits.toArray(), db.journal.toArray(), db.notes.toArray(),
-    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(), getDocs(),
+    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(), getDocs(), getBirthdays(),
   ]);
   const out: SearchResult[] = [];
   for (const t of tasks) if (matches(q, t.title, t.notes)) out.push({
@@ -35,5 +36,6 @@ export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> 
   for (const l of learnings) if (matches(q, l.title, l.provider, l.notes)) out.push({ type: 'Formation', id: l.id, title: l.title, subtitle: l.provider, to: '/growth?tab=learning' });
   for (const s of skills) if (matches(q, s.name)) out.push({ type: 'Compétence', id: s.id, title: s.name, to: '/growth?tab=skills' });
   for (const d of docs) if (matches(q, d.title, docText(d))) out.push({ type: 'Document', id: d.id, title: d.title.trim() || 'Sans titre', subtitle: excerpt(docText(d), q), to: `/documents/${d.id}` });
+  for (const o of upcoming(birthdays.filter((b) => matches(q, b.name, b.note, 'anniversaire')), todayKey())) out.push({ type: 'Anniversaire', id: o.birthday.id, title: o.birthday.name, subtitle: `Le ${fmt(o.date, 'd MMMM')}`, to: `/birthdays?open=${o.birthday.id}` });
   return out.slice(0, limit);
 }

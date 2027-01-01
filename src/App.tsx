@@ -14,6 +14,7 @@ import Checkin from './pages/Checkin';
 
 // Pages secondaires chargées à la demande : démarrage plus rapide.
 const CalendarPage = lazy(() => import('./pages/Calendar'));
+const Birthdays = lazy(() => import('./pages/Birthdays'));
 const Goals = lazy(() => import('./pages/Goals'));
 const Habits = lazy(() => import('./pages/Habits'));
 const Health = lazy(() => import('./pages/Health'));
@@ -137,6 +138,7 @@ function Shell() {
             <Route path="/checkin" element={<Checkin />} />
             <Route path="/today" element={<FromToday />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/birthdays" element={<Birthdays />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/habits" element={<Habits />} />
             <Route path="/health" element={<Health />} />

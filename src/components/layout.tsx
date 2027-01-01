@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, ClipboardCheck, Earth, Flame, GalleryHorizontalEnd, HeartPulse, History, LayoutDashboard, Lock, MoreHorizontal,
+  BarChart3, BookOpen, Bot, Cake, CalendarDays, ClipboardCheck, Earth, Flame, GalleryHorizontalEnd, HeartPulse, History, LayoutDashboard, Lock, MoreHorizontal,
   NotebookPen, Plus, Search, Settings, Table2, Target,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -13,6 +13,7 @@ import { THEMES, nextTheme, setPrefs, usePrefs } from '../lib/settings';
 import { useSyncAlert } from '../sync/manager';
 import { norm } from '../lib/text';
 import { useBackupReminder } from './backup';
+import { BirthdayEditor } from './birthday';
 import { GoalEditor, HabitEditor, TaskEditor } from './editors';
 import { LogoMark, THEME_ICONS } from './icons';
 import { Modal } from './ui';
@@ -22,6 +23,7 @@ export const NAV: { to: string; label: string; short?: string; icon: typeof Sear
   { to: '/', label: 'Tableau de bord', short: 'Accueil', icon: LayoutDashboard },
   { to: '/checkin', label: 'Point du jour', icon: ClipboardCheck },
   { to: '/calendar', label: 'Calendrier', icon: CalendarDays },
+  { to: '/birthdays', label: 'Anniversaires', icon: Cake },
   { to: '/goals', label: 'Objectifs', icon: Target },
   { to: '/habits', label: 'Habitudes', icon: Flame },
   { to: '/health', label: 'Santé & énergie', short: 'Santé', icon: HeartPulse },
@@ -36,7 +38,7 @@ export const NAV: { to: string; label: string; short?: string; icon: typeof Sear
 
 /* ---------- Ouverture des éditeurs depuis n'importe où ---------- */
 
-type EditorState = { kind: 'task'; defaults?: Partial<Task> } | { kind: 'goal' } | { kind: 'habit' } | null;
+type EditorState = { kind: 'task'; defaults?: Partial<Task> } | { kind: 'goal' } | { kind: 'habit' } | { kind: 'birthday' } | null;
 const EditorCtx = createContext<{ open: (s: EditorState) => void }>({ open: () => {} });
 export const useEditors = () => useContext(EditorCtx);
 
@@ -49,6 +51,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       {s?.kind === 'task' && <TaskEditor defaults={s.defaults} onClose={close} />}
       {s?.kind === 'goal' && <GoalEditor onClose={close} />}
       {s?.kind === 'habit' && <HabitEditor onClose={close} />}
+      {s?.kind === 'birthday' && <BirthdayEditor onClose={close} />}
     </EditorCtx.Provider>
   );
 }
@@ -67,9 +70,9 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
       <nav className="col gap-4" aria-label="Navigation principale">
         {NAV.slice(0, 2).map((n) => <Item key={n.to} {...n} />)}
         <div className="nav-section">Piloter</div>
-        {NAV.slice(2, 6).map((n) => <Item key={n.to} {...n} />)}
+        {NAV.slice(2, 7).map((n) => <Item key={n.to} {...n} />)}
         <div className="nav-section">Grandir</div>
-        {NAV.slice(6).map((n) => <Item key={n.to} {...n} />)}
+        {NAV.slice(7).map((n) => <Item key={n.to} {...n} />)}
       </nav>
       <div className="sidebar-foot">
         <button className="nav-link" onClick={onSearch} title="Rechercher"><Search size={18} /><Label long="Rechercher" /><span className="kbd">⌘K</span></button>
@@ -152,6 +155,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     { label: 'Nouvel événement', icon: CalendarDays, run: () => open({ kind: 'task', defaults: { kind: 'event', start: '12:00', priority: 'high' } }) },
     { label: 'Nouvel objectif', icon: Target, run: () => open({ kind: 'goal' }) },
     { label: 'Nouvelle habitude', icon: Flame, run: () => open({ kind: 'habit' }) },
+    { label: 'Nouvel anniversaire', icon: Cake, run: () => open({ kind: 'birthday' }) },
     { label: 'Écrire dans le journal', icon: NotebookPen, run: () => nav('/journal') },
     { label: 'Noter ma journée : sommeil, humeur, habitudes', icon: ClipboardCheck, run: () => nav('/checkin#noter') },
     { label: 'Nouveau document', icon: Table2, run: () => nav(`/documents/${uid()}`) },

@@ -165,7 +165,7 @@ export default function SettingsPage() {
           <div className="grid grid-2 gap-24">
             <div className="col gap-12">
               <h3 className="sub-head">Sauvegarde complète</h3>
-              <p className="small muted">Un fichier qui contient tout : tâches, objectifs, habitudes, santé, journal, notes, pays visités, réglages et historique. Gardez-en une copie ailleurs que sur cet appareil.</p>
+              <p className="small muted">Un fichier qui contient tout : tâches, objectifs, habitudes, santé, journal, notes, anniversaires, pays visités, réglages et historique. Gardez-en une copie ailleurs que sur cet appareil.</p>
               <p className={`small ${backup.due ? 'warn' : 'muted'}`}>
                 {prefs.lastBackupAt ? `Dernière sauvegarde : ${fmtDateTime(prefs.lastBackupAt)}${backup.due ? ' (plus d\'une semaine)' : ''}` : 'Aucune sauvegarde pour l\'instant.'}
               </p>

@@ -174,10 +174,21 @@ export interface WeeklyReview {
   updatedAt: number;
 }
 
+/** Anniversaire d'un proche, une ligne de la table des réglages (clé `birthday:…`). */
+export interface Birthday {
+  id: ID;
+  name: string;
+  date: string; // MM-JJ : il revient chaque année
+  year: number | null; // année de naissance, si elle est connue
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface HistoryEvent {
   id?: number;
   at: number;
-  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'country' | 'document' | 'data';
+  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'country' | 'document' | 'birthday' | 'data';
   entityId?: string;
   action: 'create' | 'update' | 'complete' | 'reopen' | 'delete' | 'import' | 'reset';
   label: string;

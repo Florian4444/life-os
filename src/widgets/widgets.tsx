@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Flame, Hourglass, Moon, NotebookPen, Repeat, Target, TrendingUp, Utensils,
+  ArrowRight, Bot, Cake, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Flame, Hourglass, Moon, NotebookPen, Repeat, Target, TrendingUp, Utensils,
 } from 'lucide-react';
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -14,11 +14,12 @@ import { ENERGY_LABELS, MEAL_LABELS, PriorityTag } from '../components/icons';
 import { Card, Empty, Progress, Rating, useToast } from '../components/ui';
 import { useEditors } from '../components/layout';
 import { areaColor, areaLabel } from '../lib/areas';
+import { ageLabel, birthdaysBetween } from '../lib/birthdays';
 import { insights } from '../lib/coach';
 import { durationLabel, fmt, fmtShort, fmtWeekday, lastDays, range, shiftKey, toMinutes, weekStart } from '../lib/dates';
 import { goalProgress } from '../lib/goals';
 import { isDue } from '../lib/habits';
-import { useIsMobile, useJustDone, useNow, useSnapshot, useToday } from '../lib/hooks';
+import { useBirthdays, useIsMobile, useJustDone, useNow, useSnapshot, useToday } from '../lib/hooks';
 import { nextAction, type NextAction } from '../lib/planner';
 import { usePrefs } from '../lib/settings';
 import { activeDays, dayScore, dayScores, doneByHabit, regularityStreak } from '../lib/stats';
@@ -233,21 +234,25 @@ export function GoalsWidget() {
 export function EventsWidget() {
   const today = useToday();
   const events = useLiveQuery(() => db.tasks.where('date').between(today, shiftKey(today, 14), true, true).filter((t) => t.kind === 'event').toArray(), [today]);
-  const sorted = (events ?? []).sort((a, b) => (a.date! + (a.start ?? '')).localeCompare(b.date! + (b.start ?? ''))).slice(0, 4);
+  const birthdays = useBirthdays();
+  const sorted = [
+    ...birthdaysBetween(birthdays ?? [], today, shiftKey(today, 14)).map((o) => ({ id: o.birthday.id, date: o.date, start: null, title: o.birthday.name, cake: ['Anniversaire', ageLabel(o.age)].filter(Boolean).join(', '), to: `/birthdays?open=${o.birthday.id}` })),
+    ...(events ?? []).map((e) => ({ id: e.id, date: e.date!, start: e.start, title: e.title, cake: null, to: `/checkin?date=${e.date}#planning` })),
+  ].sort((a, b) => (a.date + (a.start ?? '')).localeCompare(b.date + (b.start ?? ''))).slice(0, 4);
   const day = (d: string) => (d === today ? 'Aujourd\'hui' : d === shiftKey(today, 1) ? 'Demain' : fmtWeekday(d));
   return (
     <WidgetCard title="Événements à venir" icon={<CalendarClock size={16} />} link={{ to: '/calendar', label: 'Calendrier' }}
-      summary={sorted[0] ? `${day(sorted[0].date!)}${sorted[0].start ? `, ${sorted[0].start}` : ''}` : 'Rien sous 14 jours'}>
+      summary={sorted[0] ? `${day(sorted[0].date)}${sorted[0].start ? `, ${sorted[0].start}` : ''}` : 'Rien sous 14 jours'}>
       {sorted.length ? (
         <div className="event-list">
           {sorted.map((e) => (
-            <Link to={`/checkin?date=${e.date}#planning`} className="event-line" key={e.id}>
-              <span className="event-date"><b>{fmt(e.date!, 'd')}</b><span>{fmt(e.date!, 'MMM')}</span></span>
-              <span className="grow"><span className="ellipsis name">{e.title}</span><span className="tiny muted">{day(e.date!)}{e.start ? ` à ${e.start}` : ''}</span></span>
+            <Link to={e.to} className="event-line" key={e.id}>
+              <span className="event-date"><b>{fmt(e.date, 'd')}</b><span>{fmt(e.date, 'MMM')}</span></span>
+              <span className="grow"><span className="ellipsis name">{e.title}</span><span className="tiny muted row gap-4">{e.cake && <Cake size={12} className="cake" aria-hidden />}{day(e.date)}{e.start ? ` à ${e.start}` : ''}{e.cake && ` · ${e.cake}`}</span></span>
             </Link>
           ))}
         </div>
-      ) : events && <Empty title="Rien de prévu dans les 14 prochains jours" />}
+      ) : events && birthdays && <Empty title="Rien de prévu dans les 14 prochains jours" />}
     </WidgetCard>
   );
 }

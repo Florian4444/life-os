@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { Goal, Habit, HabitLog, HealthEntry, JournalEntry, Task, TimeLog } from './schema';
+import type { Birthday, Goal, Habit, HabitLog, HealthEntry, JournalEntry, Task, TimeLog } from './schema';
 import type { Doc } from '../lib/docs';
 import { uid } from '../lib/id';
 import { fromKey, lastDays, shiftKey, todayKey } from '../lib/dates';
@@ -146,6 +146,11 @@ export async function loadDemo(): Promise<void> {
       await db.settings.add({ key: 'travel', value: { visited: Object.fromEntries('FR ES IT PT BE GB DE GR MA TN SN JP TH US CA GP'.split(' ').map((c, i) => [c, t0 + i])) } });
     }
     await db.settings.put({ key: `doc:${exampleDoc.id}`, value: { ...exampleDoc, createdAt: t0, updatedAt: at(days[days.length - 2]) } satisfies Doc });
+    const people: [string, number, number | null, string][] = [['Léa', 0, 31, 'Aime les livres de cuisine'], ['Papa', 9, 64, ''], ['Hugo', 24, null, ''], ['Mamie Jeanne', 73, 86, 'Appeler avant midi'], ['Inès', 160, 8, 'Collectionne les fossiles']];
+    await db.settings.bulkPut(people.map(([name, inDays, age, note], i) => {
+      const day = shiftKey(today, inDays);
+      return { key: `birthday:exemple-${i}`, value: { id: `exemple-${i}`, name, date: day.slice(5), year: age && +day.slice(0, 4) - age, note, createdAt: t0, updatedAt: t0 } satisfies Birthday };
+    }));
     await db.habits.bulkAdd(habits);
     await db.habitLogs.bulkAdd(logs);
     await db.health.bulkAdd(health);

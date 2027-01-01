@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
+import { getBirthdays } from '../db/repo';
 import type { Snapshot } from './stats';
-import type { Task } from '../db/schema';
+import type { Birthday, Task } from '../db/schema';
 import { nowMinutes, todayKey } from './dates';
 
 /** Instantané réactif de toutes les données utiles aux statistiques et au coach. */
@@ -15,6 +16,8 @@ export function useSnapshot(): Snapshot | undefined {
     return { tasks, goals, habits, habitLogs, health, timeLogs, journal };
   }, []);
 }
+
+export const useBirthdays = (): Birthday[] | undefined => useLiveQuery(getBirthdays, []);
 
 /** Clé du jour courant, mise à jour au passage de minuit. */
 export function useToday(): string {

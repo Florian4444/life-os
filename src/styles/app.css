@@ -783,9 +783,16 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 .cal-legend { margin-top: 14px; } .cal-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .lg-bar { width: 22px; height: 5px; border-radius: 9px; background: linear-gradient(90deg, var(--accent) 60%, var(--surface-3) 60%); }
 .lg-event { width: 3px; height: 12px; border-radius: 2px; background: var(--series-1); }
+/* Anniversaires */
+.cake { color: var(--series-5); flex: none; }
+.cal .pill.cake { display: flex; align-items: center; gap: 4px; padding-left: 5px; color: inherit; background: color-mix(in srgb, var(--series-5) 18%, transparent); } .cal .pill.cake::before { display: none; } .cal .pill.cake svg { color: var(--series-5); flex: none; }
+.day-cakes { margin-bottom: 8px; }
+.birthday .grow { min-width: 0; } .birthday-note { display: block; }
+.birthday-fields { grid-template-columns: 0.8fr 1.3fr 1.2fr; }
+@media (max-width: 760px) { .birthday-fields { grid-template-columns: 1fr 1.5fr; } .birthday-fields > :last-child { grid-column: 1 / -1; } }
 @media (max-width: 760px) {
   .cal-card { padding: 10px 8px 14px; } .cal { gap: 3px; } .cal .day { min-height: 58px; padding: 4px; gap: 4px; align-items: center; } .cal .day > .row { width: 100%; justify-content: center; gap: 0; } .cal .day > .row svg { position: absolute; }
-  .cal .day { position: relative; } .cal .day > .row svg { top: 4px; right: 3px; width: 9px; height: 9px; }
+  .cal .day { position: relative; } .cal .day > .row svg { top: 4px; right: 3px; width: 9px; height: 9px; } .cal .day > .row svg.cake { right: auto; left: 1px; top: 2px; width: 10px; height: 10px; }
   /* Pas la place d'écrire : chaque événement devient un point à la couleur de son domaine, le détail est dans la liste dessous. */
   .cal .pill { width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; background: var(--area); flex: none; } .cal .pill::before, .cal .tk { display: none; }
   .cal .pill + .pill { margin-top: -11px; transform: translateX(10px); } .cal .pill:has(+ .pill) { transform: translateX(-5px); } .cal .pill + .pill { transform: translateX(5px); }

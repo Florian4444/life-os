@@ -62,6 +62,7 @@ life-os/
 │   │   ├── world-map.ts        carte du monde en pixels (générée par scripts/build-world.mjs)
 │   │   ├── globe.ts            de la carte à la sphère et retour, points des terres, rotation
 │   │   ├── deck.ts             cartes en éventail des projets, réduction des photos
+│   │   ├── birthdays.ts        anniversaires : dates de l'année, âge, prochains
 │   │   ├── search.ts           recherche globale
 │   │   ├── notifications.ts    rappels locaux
 │   │   ├── security.ts         code PBKDF2, stockage persistant
@@ -109,7 +110,7 @@ life-os/
 | `journal` | une page par jour : texte libre + réussites, leçons, gratitude, priorité de demain ; l'humeur se note désormais dans `health`, les anciennes (`mood`) restent lues pour les jours où `health` n'en a pas | date |
 | `reviews` | bilans hebdomadaires | lundi de la semaine |
 | `history` | journal de toutes les actions (créations, réalisations, suppressions) | auto |
-| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; un document par ligne (clés `doc:…`) | clé |
+| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; un document par ligne (clés `doc:…`) ; un anniversaire par ligne (clés `birthday:…`) | clé |
 
 Sept **domaines de vie** transverses (Personnel, Projets, Activités sportives, Apprentissage, Relations, Formalités, Travaux) relient tâches, objectifs, habitudes et temps : c'est ce qui permet l'analyse « progrès par domaine ».
 
@@ -121,7 +122,8 @@ Sept **domaines de vie** transverses (Personnel, Projets, Activités sportives, 
 |---|---|---|
 | **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/repas, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
 | **Point du jour** | l'unique écran de la journée. Dans l'ordre : sommeil, énergie, humeur, qualité des repas et activité ; habitudes ; quelques mots ; tâches à faire ; planning horaire ; suggestions ; tâches à planifier | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, **organisation automatique** dans les créneaux libres, report des retards ; la saisie est facultative et enregistrée au fur et à mesure dans `health`, `habitLogs` et `journal` ; navigation de jour en jour : un jour passé se corrige, un jour à venir se prépare (sans saisie) ; le tableau de bord rappelle ce qui n'est pas encore noté ; l'ancienne adresse `/today` y mène |
-| **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
+| **Calendrier** | mois complet : événements, anniversaires, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
+| **Anniversaires** | les proches, du prochain anniversaire au plus lointain, un bloc par mois ; âge et jours restants ; note facultative | année de naissance facultative ; ils reviennent chaque année dans le calendrier (un 29 février se fête le 28 les années ordinaires) et dans « Événements à venir » ; suppression annulable |
 | **Objectifs** | chiffres clés, filtres (derrière un bouton sur smartphone), cartes avec avancement, échéance et prochaine étape, réussites | déplier une carte pour ses étapes et ses actions, étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
 | **Habitudes** | habitudes du jour, une ligne par habitude (semaine en cours, série, record, taux 30 j), **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |
 | **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, qualité des repas, activité, note), temps consacré, évolution 7/30/90 jours, dont le graphique « Humeur et énergie » | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |

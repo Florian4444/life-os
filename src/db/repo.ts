@@ -1,6 +1,6 @@
 import { db } from './db';
 import type {
-  Book, DayKey, Goal, GoalStep, Habit, HealthEntry, HistoryEvent, JournalEntry, Learning, Note,
+  Birthday, Book, DayKey, Goal, GoalStep, Habit, HealthEntry, HistoryEvent, JournalEntry, Learning, Note,
   Skill, Task, TimeLog, WeeklyReview,
 } from './schema';
 import { isBlank, type Doc } from '../lib/docs';
@@ -57,6 +57,30 @@ export async function getCovers(): Promise<Record<string, string>> {
 export async function setCover(docId: string, src: string | undefined): Promise<void> {
   if (src) await db.settings.put({ key: COVER_KEY + docId, value: src });
   else await db.settings.delete(COVER_KEY + docId);
+}
+
+/* ---------- Anniversaires ---------- */
+
+// Une ligne de la table des réglages par personne, comme les documents : sauvegardes et synchronisation les suivent.
+const BIRTHDAY_KEY = 'birthday:';
+
+export async function getBirthdays(): Promise<Birthday[]> {
+  return (await db.settings.where('key').startsWith(BIRTHDAY_KEY).toArray()).map((r) => r.value as Birthday);
+}
+
+export async function saveBirthday(b: Omit<Birthday, 'createdAt' | 'updatedAt'> & { createdAt?: number }): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    const cur = (await db.settings.get(BIRTHDAY_KEY + b.id))?.value as Birthday | undefined;
+    await db.settings.put({ key: BIRTHDAY_KEY + b.id, value: { ...b, createdAt: cur?.createdAt ?? b.createdAt ?? now(), updatedAt: now() } satisfies Birthday });
+    if (!cur) await log({ entity: 'birthday', entityId: b.id, action: 'create', label: b.name });
+  });
+}
+
+export async function deleteBirthday(b: Birthday): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    await db.settings.delete(BIRTHDAY_KEY + b.id);
+    await log({ entity: 'birthday', entityId: b.id, action: 'delete', label: b.name });
+  });
 }
 
 /* ---------- Pays visités ---------- */
