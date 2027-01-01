@@ -38,7 +38,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: 'coverage', tone: 'info', title: 'Pas encore assez de données pour une analyse fiable',
       detail: "Je n'analyse que ce que vous enregistrez ici. Cochez vos habitudes, terminez des tâches et renseignez sommeil et énergie quelques jours : les conseils apparaîtront d'eux-mêmes.",
       basis: `${count(cov.active, 'jour')} avec des données sur les 14 derniers.`,
-      action: { label: 'Saisir ma journée', to: '/checkin' },
+      action: { label: 'Saisir ma journée', to: '/checkin#noter' },
     });
   }
 
@@ -91,7 +91,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: 'tasks-overdue', tone: 'attention', title: `${count(overdue.length, 'tâche')} en retard`,
       detail: 'Pour chacune, décidez : la replanifier, la déléguer ou la supprimer. Une liste en retard pèse plus qu\'elle ne sert.',
       basis: 'Tâches non terminées dont la date est passée.',
-      action: { label: 'Voir aujourd\'hui', to: '/today' },
+      action: { label: 'Voir mes tâches', to: '/checkin' },
     });
   }
 
@@ -197,7 +197,7 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       id: 'journal', tone: 'info', title: 'Notez quelques mots sur vos journées',
       detail: 'Une phrase suffit, dans le Point du jour, avec le reste de vos saisies.',
       basis: `${j7 ? count(j7, 'page') : 'Aucune page'} de journal ces 7 derniers jours.`,
-      action: { label: 'Faire le point du jour', to: '/checkin' },
+      action: { label: 'Faire le point du jour', to: '/checkin#noter' },
     });
   }
 

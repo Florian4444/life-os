@@ -84,7 +84,7 @@
   }
   & .card:has(.chart-tip) { z-index: 3; }
   & .widget:has(.chart-tip) { position: relative; z-index: 3; }
-  & :is(.widget:nth-child(4n + 2), .grid > .card:nth-child(3n + 2), .split > .col:last-child > .card:first-child) { --tone: var(--tone-moss); }
+  & :is(.widget:nth-child(4n + 2), .grid > .card:nth-child(3n + 2), .split > * + .col > .card:first-child) { --tone: var(--tone-moss); }
   & :is(.widget:nth-child(4n + 3), .grid > .card:nth-child(3n), .col > .card:nth-child(3n + 2)) { --tone: var(--tone-pine); }
   & :is(.widget:nth-child(4n), .col > .card:nth-child(3n), .checkin-strip, .stats) { --tone: var(--tone-deep); }
 

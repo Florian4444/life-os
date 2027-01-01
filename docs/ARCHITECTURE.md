@@ -75,6 +75,7 @@ life-os/
 │   ├── components/             design system, graphiques, éditeurs, mise en page
 │   │   ├── Globe.tsx           globe de verre en points, dessiné sur un canevas ; une tour par pays autour
 │   │   ├── WorldMap.tsx        la même carte à plat : clic, glisser, zoom, pincement
+│   │   ├── Timeline.tsx        planning horaire d'une journée
 │   │   ├── DocTable.tsx        tableau modifiable
 │   │   ├── DocDiagram.tsx      schéma modifiable
 │   │   ├── measures.tsx        mesures du jour, communes au Point du jour et à Santé
@@ -119,8 +120,7 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 | Page | Contenu | Interactions clés |
 |---|---|---|
 | **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/repas, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
-| **Aujourd'hui** | progression, liste « À faire », planning horaire, suggestions, tâches à planifier | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, navigation de jour en jour, **organisation automatique** dans les créneaux libres, report des retards |
-| **Point du jour** | l'unique écran de saisie quotidienne : sommeil, énergie, humeur, qualité des repas, activité, habitudes, quelques mots | tout est facultatif et enregistré au fur et à mesure dans `health`, `habitLogs` et `journal` ; jours passés modifiables ; le tableau de bord rappelle ce qui n'est pas encore noté |
+| **Point du jour** | l'unique écran de la journée. À faire : progression, tâches, suggestions, tâches à planifier, planning horaire. À noter : sommeil, énergie, humeur, qualité des repas, activité, habitudes, quelques mots | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, **organisation automatique** dans les créneaux libres, report des retards ; la saisie est facultative et enregistrée au fur et à mesure dans `health`, `habitLogs` et `journal` ; navigation de jour en jour : un jour passé se corrige, un jour à venir se prépare (sans saisie) ; le tableau de bord rappelle ce qui n'est pas encore noté ; l'ancienne adresse `/today` y mène |
 | **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
 | **Objectifs** | chiffres clés, filtres (derrière un bouton sur smartphone), cartes avec avancement, échéance et prochaine étape, réussites | déplier une carte pour ses étapes et ses actions, étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
 | **Habitudes** | habitudes du jour, une ligne par habitude (semaine en cours, série, record, taux 30 j), **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |

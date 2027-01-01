@@ -154,7 +154,7 @@ export function DatePicker({ value, onChange, clearable, label, compact, max }: 
   );
 }
 
-/** Passer d'un jour à l'autre : même barre sur Aujourd'hui, Santé et Journal. */
+/** Passer d'un jour à l'autre : même barre sur Point du jour, Santé et Journal. */
 export function DayNav({ date, today, onChange, max }: { date: string; today: string; onChange: (d: string) => void; max?: string }) {
   return (
     <div className="date-nav">

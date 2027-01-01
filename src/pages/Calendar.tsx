@@ -94,7 +94,7 @@ export default function CalendarPage() {
             {selTasks.length ? <div className="list tasks">{selTasks.map((t) => <TaskRow key={t.id} task={t} onEdit={() => setEdit(t)} />)}</div>
               : <Empty icon={<CalendarClock size={20} />} title="Rien de prévu ce jour" />}
             <div className="row gap-8 mt-16 wrap">
-              <Link to={`/today?date=${sel}`} className="btn sm">Ouvrir le planning</Link>
+              <Link to={`/checkin?date=${sel}#planning`} className="btn sm">Ouvrir le planning</Link>
               {sel <= today && <Link to={`/journal?date=${sel}`} className="btn sm ghost"><NotebookPen size={14} />Journal</Link>}
             </div>
           </Card>

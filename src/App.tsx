@@ -1,6 +1,6 @@
 import { Compass, FlaskConical } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { loadDemo } from './db/demo';
 import { CommandPalette, EditorProvider, MobileNav, SearchCtx, Sidebar, useEditors } from './components/layout';
 import { ToastProvider } from './components/ui';
@@ -11,7 +11,6 @@ import { THEMES, setPrefs, usePrefs } from './lib/settings';
 import { onReceived, start } from './sync/manager';
 import Dashboard from './pages/Dashboard';
 import Checkin from './pages/Checkin';
-import Today from './pages/Today';
 
 // Pages secondaires chargées à la demande : démarrage plus rapide.
 const CalendarPage = lazy(() => import('./pages/Calendar'));
@@ -38,6 +37,11 @@ export default function App() {
       </ToastProvider>
     </HashRouter>
   );
+}
+
+/** « Aujourd'hui » a rejoint le Point du jour : les anciens liens et favoris y mènent, date comprise. */
+function FromToday() {
+  return <Navigate replace to={{ pathname: '/checkin', search: useLocation().search }} />;
 }
 
 function Shell() {
@@ -82,7 +86,7 @@ function Shell() {
   useEffect(() => start(), []);
   useEffect(() => onReceived((keys) => {
     const doc = path.current.match(/^\/documents\/(.+)/)?.[1];
-    const shown = doc ? keys.includes(`settings\ndoc:${doc}`) : /^\/(journal|checkin|health|today)?$/.test(path.current) && keys.some((k) => /^(journal|health)\n/.test(k));
+    const shown = doc ? keys.includes(`settings\ndoc:${doc}`) : /^\/(journal|checkin|health)?$/.test(path.current) && keys.some((k) => /^(journal|health)\n/.test(k));
     if (shown) setFresh((n) => n + 1);
   }), []);
 
@@ -130,8 +134,8 @@ function Shell() {
           <Suspense fallback={null}>
           <Routes key={fresh}>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/today" element={<Today />} />
             <Route path="/checkin" element={<Checkin />} />
+            <Route path="/today" element={<FromToday />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/goals" element={<Goals />} />
             <Route path="/habits" element={<Habits />} />

@@ -137,7 +137,7 @@ function Part({ label, done, total }: { label: string; done: number; total: numb
 
 /* ---------- Point du jour ---------- */
 
-/** Une ligne qui mène à l'unique écran de saisie et dit ce qui n'est pas encore noté. */
+/** Une ligne qui mène à la saisie du jour et dit ce qui n'est pas encore noté. */
 export function CheckinStrip() {
   const today = useToday();
   const left = useLiveQuery(async () => checkinLeft(await db.health.get(today), await db.journal.get(today)), [today]);
@@ -150,7 +150,7 @@ export function CheckinStrip() {
         <strong>Point du jour</strong>
         <span className="small muted">{all ? 'Tout est noté pour aujourd\'hui.' : left.length === CHECKIN_ITEMS ? 'Tout noter au même endroit, en quelques gestes.' : `Pas encore noté : ${left.join(', ')}.`}</span>
       </span>
-      <Link className="btn" to="/checkin">{all ? 'Revoir' : left.length === CHECKIN_ITEMS ? 'Commencer' : 'Continuer'}</Link>
+      <Link className="btn" to="/checkin#noter">{all ? 'Revoir' : left.length === CHECKIN_ITEMS ? 'Commencer' : 'Continuer'}</Link>
     </section>
   );
 }
@@ -169,11 +169,11 @@ export function TasksWidget() {
   const shown = todo.slice(0, mobile ? 4 : 6);
   const left = todo.filter((t) => !t.done).length;
   return (
-    <WidgetCard title="À faire aujourd'hui" icon={<CheckCircle2 size={16} />} link={{ to: '/today', label: 'Tout voir' }} summary={left ? count(left, 'tâche') : 'Rien à faire'}>
+    <WidgetCard title="À faire aujourd'hui" icon={<CheckCircle2 size={16} />} link={{ to: '/checkin', label: 'Tout voir' }} summary={left ? count(left, 'tâche') : 'Rien à faire'}>
       {shown.length ? (
         <div className="list tasks">
           {shown.map((t) => <TaskRow key={t.id} task={t} leaving={just.has(t.id)} onEdit={() => setEdit(t)} />)}
-          {todo.length > shown.length && <Link to="/today" className="more-line">Et {count(todo.length - shown.length, 'autre tâche')}</Link>}
+          {todo.length > shown.length && <Link to="/checkin" className="more-line">Et {count(todo.length - shown.length, 'autre tâche')}</Link>}
         </div>
       ) : all && (
         <Empty title={tasks.length ? 'Tout est fait pour aujourd\'hui' : 'Aucune tâche aujourd\'hui'}
@@ -241,7 +241,7 @@ export function EventsWidget() {
       {sorted.length ? (
         <div className="event-list">
           {sorted.map((e) => (
-            <Link to={`/today?date=${e.date}`} className="event-line" key={e.id}>
+            <Link to={`/checkin?date=${e.date}#planning`} className="event-line" key={e.id}>
               <span className="event-date"><b>{fmt(e.date!, 'd')}</b><span>{fmt(e.date!, 'MMM')}</span></span>
               <span className="grow"><span className="ellipsis name">{e.title}</span><span className="tiny muted">{day(e.date!)}{e.start ? ` à ${e.start}` : ''}</span></span>
             </Link>
@@ -262,7 +262,7 @@ export function WellbeingWidget() {
   const sleep = entry?.sleepHours ?? null;
   const meals = entry?.mealQuality ?? null;
   return (
-    <WidgetCard title="Sommeil et repas" icon={<Moon size={16} />} link={{ to: '/checkin', label: 'Saisir' }}
+    <WidgetCard title="Sommeil et repas" icon={<Moon size={16} />} link={{ to: '/checkin#noter', label: 'Saisir' }}
       summary={[sleep !== null && `${dec(sleep)} h`, meals !== null && `repas ${meals} sur 5`].filter(Boolean).join(' · ') || 'À saisir'}>
       <div className="duo">
         <div className="stat">

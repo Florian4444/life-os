@@ -256,7 +256,7 @@ svg { flex: none; }
   .date-nav .picker .grow { flex: none; }
   .toolbar .seg { display: flex; } .toolbar .seg button { flex: 1; }
   .mobile-nav {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; inset: auto 0 0 0; z-index: 40;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface-1) 93%, transparent); backdrop-filter: blur(24px) saturate(1.5);
     border-top: 1px solid var(--border);
   }
@@ -702,7 +702,15 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 .toast .btn { color: var(--accent); margin-right: -10px; }
 @media (max-width: 760px) { .toasts { right: 12px; left: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); } }
 
-/* ---------- Aujourd'hui ---------- */
+/* ---------- Point du jour ---------- */
+/* Deux colonnes : à faire puis planning à gauche, ce qui se note à droite. En une colonne, la saisie passe avant le planning. */
+.split.day { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.split.day > #noter { grid-column: 2; grid-row: 1 / 3; }
+.split.day.ahead { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto; }
+#noter, #planning { scroll-margin-top: 96px; }
+.day-note { margin: -4px 0 12px; }
+.day-words .textarea { min-height: 120px; font-size: 16px; line-height: 1.55; }
+.to-note { width: 100%; margin-bottom: 12px; }
 .day-bar { display: flex; align-items: center; gap: 36px; padding: 4px 2px 22px; }
 .day-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 22px; }
 .day-bar dl { display: flex; gap: 32px; }
@@ -719,8 +727,11 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 .suggestion { display: flex; align-items: center; gap: 12px; padding: 10px 0; font-size: 13.5px; }
 .suggestion + .suggestion { border-top: 1px solid var(--border); }
 .suggestion:first-child { padding-top: 0; } .suggestion:last-child { padding-bottom: 0; }
-@media (min-width: 761px) and (max-width: 900px) { .split.today { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
 @media (max-width: 1080px) { .day-bar { gap: 24px; } .day-bar dl { gap: 22px; } }
+@media (max-width: 900px) {
+  .split.day, .split.day.ahead { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .split.day > #noter { grid-column: auto; grid-row: auto; }
+}
 @media (max-width: 760px) {
   .day-bar { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0 16px; }
   .day-main { gap: 16px; } .day-main .figure { font-size: 36px; }
@@ -887,7 +898,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 @media (max-width: 760px) { .log-text { flex-direction: column; gap: 0; } }
 
 /* Santé */
-.measures { display: flex; flex-direction: column; margin-top: -8px; }
+.measures { display: flex; flex-direction: column; margin-top: -8px; container: measures / inline-size; }
 .measure { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; } .measure + .measure:not(.sub) { border-top: 1px solid var(--border); }
 .measure.sub { padding-top: 0; }
 .measure-icon { width: 20px; display: grid; place-items: center; color: var(--text-3); flex: none; }
@@ -895,6 +906,8 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .measure-clear { display: block; margin: -3px -6px -7px; padding: 6px; border: 0; border-radius: 6px; background: none; font-size: 12.5px; font-weight: 550; color: var(--accent); text-align: left; } .measure-clear:hover { text-decoration: underline; }
 @media (max-width: 760px), (pointer: coarse) { .measure-clear { padding: 10px 6px; margin: -6px -6px -10px; } }
 .measure .stepper .v { min-width: 72px; }
+/* Colonne étroite : l'échelle passe sous son intitulé, comme sur mobile. */
+@container measures (max-width: 400px) { .measure.wide { flex-wrap: wrap; gap: 8px 12px; } .measure.wide .measure-text { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .measure.wide .rating-wrap { width: 100%; } .measure.wide .rating { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; } .measure.wide .rating button { width: auto; } }
 .measure-texts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; padding-top: 10px; }
 .time-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @media (max-width: 760px) { .measure.wide { flex-wrap: wrap; gap: 8px 12px; } .measure.wide .measure-text { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .measure.wide .rating-wrap { width: 100%; } .measure.wide .rating { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; } .measure.wide .rating button { width: auto; } .measure.sub { padding-bottom: 12px; } .measure.sub .measure-icon { display: none; } .measure-texts { grid-template-columns: 1fr; } }
@@ -951,11 +964,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
   .link-row + .link-row { padding-top: 10px; border-top: 1px solid var(--border); } .node-panel { padding: 14px 12px; }
 }
 
-/* Point du jour */
-.checkin-intro { margin-bottom: 16px; }
-.split.checkin { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-@media (max-width: 760px) { .split.checkin { grid-template-columns: minmax(0, 1fr); } .checkin-intro { font-size: 13.5px; margin-bottom: 12px; } }
-.checkin-words .textarea { min-height: 120px; font-size: 16px; line-height: 1.55; }
+/* Point du jour : rappel sur le tableau de bord */
 .checkin-strip { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 16px; margin-bottom: 16px; border-radius: 16px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
 .checkin-strip strong { display: block; font-weight: 600; } .checkin-strip .grow { min-width: 0; }
 .checkin-strip .mark { width: 38px; height: 38px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }

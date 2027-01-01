@@ -21,7 +21,7 @@ export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> 
   const out: SearchResult[] = [];
   for (const t of tasks) if (matches(q, t.title, t.notes)) out.push({
     type: t.kind === 'event' ? 'Événement' : 'Tâche', id: t.id, title: t.title,
-    subtitle: t.date ? fmtLong(t.date) + (t.start ? ` · ${t.start}` : '') : 'Non planifiée', to: `/today?date=${t.date ?? ''}`,
+    subtitle: t.date ? fmtLong(t.date) + (t.start ? ` · ${t.start}` : '') : 'Non planifiée', to: `/checkin${t.date ? `?date=${t.date}` : ''}`,
   });
   for (const g of goals) if (matches(q, g.title, g.description, ...g.steps.map((s) => s.title))) out.push({ type: 'Objectif', id: g.id, title: g.title, subtitle: g.description, to: `/goals?open=${g.id}` });
   for (const h of habits) if (matches(q, h.name)) out.push({ type: 'Habitude', id: h.id, title: h.name, to: '/habits' });
