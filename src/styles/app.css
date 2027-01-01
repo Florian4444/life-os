@@ -891,6 +891,8 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .measure.sub { padding-top: 0; }
 .measure-icon { width: 20px; display: grid; place-items: center; color: var(--text-3); flex: none; }
 .measure-text { flex: 1; min-width: 0; } .measure-text > .tiny { display: block; } .measure-text .set { color: var(--text); }
+.measure-clear { display: block; margin: -3px -6px -7px; padding: 6px; border: 0; border-radius: 6px; background: none; font-size: 12.5px; font-weight: 550; color: var(--accent); text-align: left; } .measure-clear:hover { text-decoration: underline; }
+@media (max-width: 760px), (pointer: coarse) { .measure-clear { padding: 10px 6px; margin: -6px -6px -10px; } }
 .measure .stepper .v { min-width: 72px; }
 .measure-texts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; padding-top: 10px; }
 .time-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }

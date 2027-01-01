@@ -28,7 +28,7 @@ export function DayMeasures({ date, brief, onReady }: { date: string; brief?: bo
   const set = (p: Parameters<typeof saveHealth>[1]) => saveHealth(date, p);
   return (
     <div className="measures">
-      <Measure icon={Moon} label="Sommeil" hint={`Objectif : ${dec(goals.sleep)} h`}>
+      <Measure icon={Moon} label="Sommeil" hint={`Objectif : ${dec(goals.sleep)} h`} onClear={entry?.sleepHours != null ? () => set({ sleepHours: null }) : undefined}>
         <Stepper label="Sommeil" value={entry?.sleepHours} start={goals.sleep} step={0.5} max={16} format={(v) => `${dec(v)} h`} onChange={(sleepHours) => set({ sleepHours })} />
       </Measure>
       {!brief && (
@@ -45,7 +45,7 @@ export function DayMeasures({ date, brief, onReady }: { date: string; brief?: bo
       <Measure wide icon={Utensils} label="Qualité de repas" hint={level(entry?.mealQuality, MEAL_LABELS)}>
         <Rating bare label="Qualité de repas" value={entry?.mealQuality} labels={MEAL_LABELS} onChange={(mealQuality) => set({ mealQuality })} />
       </Measure>
-      <Measure icon={Activity} label="Activité" hint={`Objectif : ${goals.activity} min`}>
+      <Measure icon={Activity} label="Activité" hint={`Objectif : ${goals.activity} min`} onClear={entry?.activityMinutes != null ? () => set({ activityMinutes: null }) : undefined}>
         <Stepper label="Activité physique" value={entry?.activityMinutes} start={goals.activity} step={5} max={600} format={(v) => `${v} min`} onChange={(activityMinutes) => set({ activityMinutes })} />
       </Measure>
       {!brief && ready && (
@@ -61,11 +61,17 @@ export function DayMeasures({ date, brief, onReady }: { date: string; brief?: bo
 const level = (v: number | null | undefined, labels: string[]) => (v ? <span className="set">{labels[v - 1]}</span> : 'Non renseigné');
 
 /** Une mesure : intitulé et précision à gauche, réglage à droite (dessous sur mobile pour les échelles, `wide`). */
-function Measure({ icon: Icon, label, hint, wide, children }: { icon?: LucideIcon; label: string; hint?: ReactNode; wide?: boolean; children: ReactNode }) {
+function Measure({ icon: Icon, label, hint, wide, onClear, children }: {
+  icon?: LucideIcon; label: string; hint?: ReactNode; wide?: boolean; children: ReactNode;
+  onClear?: () => void; // retire la valeur : le jour redevient « non saisi » et ne compte plus dans les moyennes (zéro, lui, compte)
+}) {
   return (
     <div className={`measure ${wide ? 'wide' : ''} ${Icon ? '' : 'sub'}`}>
       <span className="measure-icon" aria-hidden>{Icon && <Icon size={18} />}</span>
-      <div className="measure-text"><span className="name">{label}</span><span className="tiny muted">{hint}</span></div>
+      <div className="measure-text">
+        <span className="name">{label}</span><span className="tiny muted">{hint}</span>
+        {onClear && <button type="button" className="measure-clear" onClick={onClear} aria-label={`Retirer la saisie : ${label}`}>Retirer la saisie</button>}
+      </div>
       {children}
     </div>
   );

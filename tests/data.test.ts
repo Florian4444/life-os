@@ -3,7 +3,7 @@ import { db } from '../src/db/db';
 import { createGoal, createHabit, createTask, saveHealth, toggleHabit, toggleTask } from '../src/db/repo';
 import { exportAll, importAll, validateBackup, wipeAll } from '../src/db/backup';
 import { insights } from '../src/lib/coach';
-import { goalStats, regularityStreak } from '../src/lib/stats';
+import { activeDays, goalStats, mean, regularityStreak } from '../src/lib/stats';
 import { shiftKey, todayKey } from '../src/lib/dates';
 
 const snapshot = async () => ({
@@ -47,6 +47,18 @@ describe('données', () => {
     expect(await ids()).not.toContain('meals-low');
     await saveHealth(shiftKey(todayKey(), -3), { mealQuality: 2 });
     expect(await ids()).toContain('meals-low');
+  });
+
+  it('une saisie de santé retirée ne compte plus, alors qu\'un zéro compte', async () => {
+    const d = todayKey();
+    const sleep = async () => mean((await db.health.toArray()).map((h) => h.sleepHours));
+    await saveHealth(shiftKey(d, -1), { sleepHours: 8 });
+    await saveHealth(d, { sleepHours: 0 });
+    expect(await sleep()).toBe(4);
+    expect(activeDays(await snapshot()).has(d)).toBe(true);
+    await saveHealth(d, { sleepHours: null });
+    expect(await sleep()).toBe(8);
+    expect(activeDays(await snapshot()).has(d)).toBe(false);
   });
 
   it('régularité et objectifs', async () => {

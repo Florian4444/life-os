@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 89 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
+- **Tests** : 90 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
 
 ---
 

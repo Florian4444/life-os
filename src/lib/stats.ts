@@ -77,7 +77,7 @@ export function activeDays(s: Snapshot): Set<DayKey> {
   for (const l of s.habitLogs) if (l.done) set.add(l.date);
   for (const t of s.tasks) if (t.done && t.doneAt) set.add(keyOf(t.doneAt));
   for (const j of s.journal) if (j.content || j.wins || j.lessons || j.gratitude) set.add(j.date);
-  for (const h of s.health) set.add(h.date);
+  for (const { date, updatedAt: _, ...measures } of s.health) if (Object.values(measures).some((v) => v != null && v !== '')) set.add(date);
   return set;
 }
 
