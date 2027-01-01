@@ -1,12 +1,13 @@
 import { db } from '../db/db';
-import { getBirthdays, getDocs } from '../db/repo';
+import { getBirthdays, getCities, getDocs, getVisited } from '../db/repo';
 import { docText } from './docs';
 import { upcoming } from './birthdays';
+import { COUNTRY } from './countries';
 import { fmt, fmtLong, todayKey } from './dates';
 import { excerpt, matches } from './text';
 
 export interface SearchResult {
-  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence' | 'Document' | 'Anniversaire';
+  type: 'Tâche' | 'Événement' | 'Objectif' | 'Habitude' | 'Journal' | 'Note' | 'Idée' | 'Réflexion' | 'Livre' | 'Formation' | 'Compétence' | 'Document' | 'Anniversaire' | 'Ville';
   id: string;
   title: string;
   subtitle?: string;
@@ -15,9 +16,9 @@ export interface SearchResult {
 
 export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> {
   if (q.trim().length < 2) return [];
-  const [tasks, goals, habits, journal, notes, books, learnings, skills, docs, birthdays] = await Promise.all([
+  const [tasks, goals, habits, journal, notes, books, learnings, skills, docs, birthdays, cities, visited] = await Promise.all([
     db.tasks.toArray(), db.goals.toArray(), db.habits.toArray(), db.journal.toArray(), db.notes.toArray(),
-    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(), getDocs(), getBirthdays(),
+    db.books.toArray(), db.learnings.toArray(), db.skills.toArray(), getDocs(), getBirthdays(), getCities(), getVisited(),
   ]);
   const out: SearchResult[] = [];
   for (const t of tasks) if (matches(q, t.title, t.notes)) out.push({
@@ -37,5 +38,9 @@ export async function searchAll(q: string, limit = 30): Promise<SearchResult[]> 
   for (const s of skills) if (matches(q, s.name)) out.push({ type: 'Compétence', id: s.id, title: s.name, to: '/growth?tab=skills' });
   for (const d of docs) if (matches(q, d.title, docText(d))) out.push({ type: 'Document', id: d.id, title: d.title.trim() || 'Sans titre', subtitle: excerpt(docText(d), q), to: `/documents/${d.id}` });
   for (const o of upcoming(birthdays.filter((b) => matches(q, b.name, b.note, 'anniversaire')), todayKey())) out.push({ type: 'Anniversaire', id: o.birthday.id, title: o.birthday.name, subtitle: `Le ${fmt(o.date, 'd MMMM')}`, to: `/birthdays?open=${o.birthday.id}` });
+  for (const v of cities) {
+    const country = v.country in visited && COUNTRY.get(v.country)?.name;
+    if (country && matches(q, v.name, country)) out.push({ type: 'Ville', id: `${v.country}:${v.name}`, title: v.name, subtitle: country, to: '/travel' });
+  }
   return out.slice(0, limit);
 }

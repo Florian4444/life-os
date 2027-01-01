@@ -1,11 +1,12 @@
 import { db } from './db';
 import type {
-  Birthday, Book, DayKey, Goal, GoalStep, Habit, HealthEntry, HistoryEvent, JournalEntry, Learning, Note,
+  Birthday, Book, City, DayKey, Goal, GoalStep, Habit, HealthEntry, HistoryEvent, JournalEntry, Learning, Note,
   Skill, Task, TimeLog, WeeklyReview,
 } from './schema';
 import { isBlank, type Doc } from '../lib/docs';
 import { uid } from '../lib/id';
-import { todayKey } from '../lib/dates';
+import { plain } from '../lib/countries';
+import { cap, todayKey } from '../lib/dates';
 
 // Toutes les écritures passent par ici : horodatage, cohérence et journal d'historique au même endroit.
 
@@ -101,6 +102,47 @@ export async function setVisited(country: { code: string; name: string }, on: bo
     if (on) visited[country.code] = now(); else delete visited[country.code];
     await db.settings.put({ key: TRAVEL_KEY, value: { visited } });
     await log({ entity: 'country', entityId: country.code, action: on ? 'create' : 'delete', label: country.name });
+  });
+}
+
+// Une ligne par ville, nommée d'après elle : pas de doublon, et deux appareils peuvent en ajouter chacun de leur côté.
+// Décocher un pays garde ses villes : elles reviennent si on le recoche.
+const CITY_KEY = 'city:';
+const cityKey = (c: Pick<City, 'country' | 'name'>) => `${CITY_KEY}${c.country}:${plain(c.name) || c.name}`;
+
+/** Toutes les villes notées, par ordre alphabétique. */
+export async function getCities(): Promise<City[]> {
+  return (await db.settings.where('key').startsWith(CITY_KEY).toArray()).map((r) => r.value as City).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+/** Ajoute une ou plusieurs villes séparées par des virgules ; rend le nombre de nouvelles. */
+export async function addCities(country: { code: string }, text: string): Promise<number> {
+  return db.transaction('rw', [db.settings, db.history], async () => {
+    let added = 0;
+    for (const raw of text.split(/[,;\n]/)) {
+      const name = cap(raw.trim().replace(/\s+/g, ' '));
+      const key = cityKey({ country: country.code, name });
+      if (!name || await db.settings.get(key)) continue;
+      await db.settings.put({ key, value: { country: country.code, name, addedAt: now() } satisfies City });
+      await log({ entity: 'city', entityId: key, action: 'create', label: name });
+      added++;
+    }
+    return added;
+  });
+}
+
+export async function removeCity(c: City): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    await db.settings.delete(cityKey(c));
+    await log({ entity: 'city', entityId: cityKey(c), action: 'delete', label: c.name });
+  });
+}
+
+/** Annule un retrait. */
+export async function restoreCity(c: City): Promise<void> {
+  await db.transaction('rw', [db.settings, db.history], async () => {
+    await db.settings.put({ key: cityKey(c), value: c });
+    await log({ entity: 'city', entityId: cityKey(c), action: 'create', label: c.name });
   });
 }
 

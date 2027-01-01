@@ -185,10 +185,17 @@ export interface Birthday {
   updatedAt: number;
 }
 
+/** Ville visitée, une ligne de la table des réglages (clé `city:PAYS:nom`). */
+export interface City {
+  country: string; // code du pays
+  name: string;
+  addedAt: number;
+}
+
 export interface HistoryEvent {
   id?: number;
   at: number;
-  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'country' | 'document' | 'birthday' | 'data';
+  entity: 'task' | 'goal' | 'habit' | 'book' | 'learning' | 'skill' | 'note' | 'journal' | 'health' | 'review' | 'country' | 'document' | 'birthday' | 'city' | 'data';
   entityId?: string;
   action: 'create' | 'update' | 'complete' | 'reopen' | 'delete' | 'import' | 'reset';
   label: string;

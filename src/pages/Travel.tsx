@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, Earth } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { getVisited, setVisited } from '../db/repo';
+import { getCities, getVisited, setVisited } from '../db/repo';
 import { Page } from '../components/layout';
 import { CheckBox, Empty, Progress, SearchField, Seg, Stats, useToast } from '../components/ui';
 import { Globe } from '../components/Globe';
+import { VisitedPanel } from '../components/VisitedPanel';
 import { WorldMap } from '../components/WorldMap';
 import { CONTINENTS, COUNTRIES, COUNTRY, TOTAL, searchCountries, travelStats, type ContinentId, type Country } from '../lib/countries';
 
@@ -13,6 +14,7 @@ const NONE: ReadonlySet<string> = new Set();
 export default function Travel() {
   const toast = useToast();
   const data = useLiveQuery(getVisited, []);
+  const cities = useLiveQuery(getCities, []);
   const visited = useMemo(() => (data ? new Set(Object.keys(data).filter((c) => COUNTRY.has(c))) : NONE), [data]);
   const stats = useMemo(() => travelStats(visited), [visited]);
   const [filter, setFilter] = useState<'all' | 'visited'>('all');
@@ -28,7 +30,8 @@ export default function Travel() {
     toast(`${c.name} : ${on ? 'ajouté' : 'retiré'}`, { label: 'Annuler', run: () => setVisited(c, !on) });
   }, [toast]);
 
-  if (!data) return <Page title="Voyages" add={null}>{null}</Page>;
+  if (!data || !cities) return <Page title="Voyages" add={null}>{null}</Page>;
+  const mine = COUNTRIES.filter((c) => visited.has(c.code)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const searching = !!q.trim();
   const list = searchCountries(q, filter === 'visited' ? COUNTRIES.filter((c) => visited.has(c.code)) : COUNTRIES);
   const flat = searching || filter === 'visited'; // liste courte : tout est déplié
@@ -41,8 +44,12 @@ export default function Travel() {
   ];
   return (
     <Page title="Voyages" sub={visited.size ? 'Le monde que vous avez parcouru' : 'Cochez les pays que vous avez visités'} add={null}>
-      {flat2d ? <><Stats items={figures} /><WorldMap visited={visited} onToggle={toggle} onGlobe={() => setFlat2d(false)} /></>
-        : <Globe visited={visited} onToggle={toggle} onFlat={() => setFlat2d(true)} stats={figures} />}
+      {flat2d && <Stats items={figures} />}
+      <div className="travel-top"><div className="travel-view">
+        {flat2d ? <WorldMap visited={visited} onToggle={toggle} onGlobe={() => setFlat2d(false)} />
+          : <Globe visited={visited} onToggle={toggle} onFlat={() => setFlat2d(true)} stats={figures} />}
+        <VisitedPanel countries={mine} cities={cities} />
+      </div></div>
       <div className="filters travel-filters">
         <Seg label="Pays affichés" value={filter} onChange={setFilter} options={[{ id: 'all', label: 'Tous les pays' }, { id: 'visited', label: 'Visités' }]} />
         <SearchField label="Rechercher un pays" value={q} onChange={setQ} />

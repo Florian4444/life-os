@@ -1054,6 +1054,25 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .key i.on { background: var(--accent); }
 .picked { display: flex; align-items: center; gap: 12px; width: 100%; }
 .picked .grow { display: flex; flex-direction: column; min-width: 0; }
+.travel-top { container: travel / inline-size; }
+.visited-side { margin-bottom: 16px; } .visited-side .card-head { margin-bottom: 6px; }
+.visited-list, .visited-cities { list-style: none; margin: 0; padding: 0; }
+.visited-list > li { padding: 6px 0 10px; } .visited-list > li + li { border-top: 1px solid var(--border); }
+.visited-country { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .visited-country h3 { font-size: 15px; min-width: 0; }
+.visited-cities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.visited-cities .chip { max-width: 100%; min-height: 28px; padding-right: 2px; gap: 2px; font-size: 13px; color: var(--text); }
+.visited-cities button { display: grid; place-items: center; flex: none; width: 24px; height: 28px; border: 0; background: none; color: var(--text-3); border-radius: 7px; } .visited-cities button:hover { color: var(--text); }
+.visited-add { display: flex; gap: 6px; margin-top: 8px; } .visited-add .input { flex: 1; min-width: 0; }
+/* À droite du globe, l'encadré prend sa hauteur et défile ; quand la place manque, il passe dessous. */
+@container travel (min-width: 1040px) {
+  .travel-view { display: grid; grid-template-columns: minmax(0, 1fr) clamp(252px, 24cqw, 320px); gap: 16px; }
+  .visited-side { contain: size; min-height: 420px; } /* sa hauteur vient du globe, jamais de la liste */
+  .visited-panel { height: 100%; display: flex; flex-direction: column; padding-right: 8px; } .visited-panel .card-head { padding-right: 12px; }
+  .visited-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 10px; scrollbar-width: thin; }
+}
+@container travel (min-width: 1040px) and (max-width: 1180px) { .world-head .seg button { padding: 0 5px; } .world-head { gap: 6px; } .world-head .map-zoom { gap: 4px; } }
+@container travel (min-width: 620px) and (max-width: 1039px) { .visited-list { columns: 2; column-gap: 32px; } .visited-list > li { break-inside: avoid; } .visited-list > li + li { border-top: 0; } .visited-list > li { border-bottom: 1px solid var(--border); } }
+@media (max-width: 760px) { .visited-side { margin-bottom: 12px; } .visited-cities .chip { min-height: 36px; } .visited-cities button { width: 34px; height: 36px; } }
 .continents { padding: 6px 10px; }
 .continents section + section { border-top: 1px solid var(--border); }
 .continent { display: grid; grid-template-columns: 170px minmax(0, 1fr) 76px 18px; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 0 10px; border: 0; background: none; border-radius: 10px; text-align: left; font-size: 15px; }

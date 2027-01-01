@@ -70,7 +70,7 @@ export function travelStats(visited: ReadonlySet<string>): TravelStats {
 }
 
 /** Recherche sans accents ni tirets : « cote d ivoire » trouve « Côte d'Ivoire ». */
-const plain = (s: string) => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
+export const plain = (s: string) => norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
 export const searchCountries = (q: string, list: Country[] = COUNTRIES): Country[] => {
   const k = plain(q);
   return k ? list.filter((c) => plain(c.name).includes(k)) : list;

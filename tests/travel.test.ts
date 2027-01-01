@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/db';
 import { exportAll, importAll, validateBackup, wipeAll } from '../src/db/backup';
 import { loadDemo } from '../src/db/demo';
-import { getVisited, setVisited } from '../src/db/repo';
+import { addCities, getCities, getVisited, removeCity, restoreCity, setVisited } from '../src/db/repo';
+import { searchAll } from '../src/lib/search';
 import { COUNTRIES, COUNTRY, TOTAL, searchCountries, travelStats } from '../src/lib/countries';
 import { MAP, MAP_COLS, MAP_ROWS } from '../src/lib/world-map';
 
@@ -66,5 +67,41 @@ describe('pays visités en base', () => {
     await setVisited(FR, true);
     await loadDemo();
     expect(Object.keys(await getVisited())).toEqual(['FR']);
+  });
+});
+
+describe('villes visitées', () => {
+  beforeEach(async () => { await db.open(); await wipeAll(); });
+  const names = async () => (await getCities()).map((v) => `${v.country} ${v.name}`);
+  it('s\'ajoutent à plusieurs, sans doublon, rangées par pays', async () => {
+    expect(await addCities(FR, ' paris, Lyon ,, aix-en-provence')).toBe(3);
+    expect(await addCities(FR, 'PARIS')).toBe(0);
+    expect(await addCities({ code: 'US' }, 'Paris')).toBe(1);
+    expect((await names()).sort()).toEqual(['FR Aix-en-provence', 'FR Lyon', 'FR Paris', 'US Paris']);
+    expect(await addCities({ code: 'JP' }, '東京, 京都')).toBe(2);
+  });
+  it('se retirent et se rétablissent', async () => {
+    await addCities(FR, 'Lyon, Nice');
+    const lyon = (await getCities())[0];
+    await removeCity(lyon);
+    expect(await names()).toEqual(['FR Nice']);
+    await restoreCity(lyon);
+    expect(await getCities()).toContainEqual(lyon);
+  });
+  it('restent notées quand le pays est décoché, mais ne se cherchent plus', async () => {
+    await setVisited(FR, true);
+    await addCities(FR, 'Lyon');
+    expect((await searchAll('lyon')).map((r) => [r.type, r.subtitle])).toEqual([['Ville', 'France']]);
+    await setVisited(FR, false);
+    expect(await names()).toEqual(['FR Lyon']);
+    expect(await searchAll('lyon')).toEqual([]);
+  });
+  it('suivent la sauvegarde et la restauration', async () => {
+    await addCities(FR, 'Lyon');
+    const before = await getCities();
+    const file = validateBackup(JSON.parse(JSON.stringify(await exportAll())));
+    await wipeAll();
+    await importAll(file);
+    expect(await getCities()).toEqual(before);
   });
 });

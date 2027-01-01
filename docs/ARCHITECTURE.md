@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 90 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
+- **Tests** : plus de 100 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays et villes visités, anniversaires, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -110,7 +110,7 @@ life-os/
 | `journal` | une page par jour : texte libre + réussites, leçons, gratitude, priorité de demain ; l'humeur se note désormais dans `health`, les anciennes (`mood`) restent lues pour les jours où `health` n'en a pas | date |
 | `reviews` | bilans hebdomadaires | lundi de la semaine |
 | `history` | journal de toutes les actions (créations, réalisations, suppressions) | auto |
-| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; un document par ligne (clés `doc:…`) ; un anniversaire par ligne (clés `birthday:…`) | clé |
+| `settings` | préférences, disposition des widgets, verrouillage ; pays visités (clé `travel`) ; une ville visitée par ligne (clés `city:…`) ; un document par ligne (clés `doc:…`) ; un anniversaire par ligne (clés `birthday:…`) | clé |
 
 Sept **domaines de vie** transverses (Personnel, Projets, Activités sportives, Apprentissage, Relations, Formalités, Travaux) relient tâches, objectifs, habitudes et temps : c'est ce qui permet l'analyse « progrès par domaine ».
 
@@ -131,7 +131,7 @@ Sept **domaines de vie** transverses (Personnel, Projets, Activités sportives, 
 | **Journal** | page du jour (texte libre, amorces, 4 questions, humeur partagée avec Santé et lien vers son historique, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
 | **Projets IA** | une carte par document, en éventail, avec photo facultative | glisser, flèches ou clavier pour faire défiler ; la carte de face ouvre son document ; photo réduite et enregistrée à part, annulable |
 | **Documents** | pages faites de blocs : titre, texte, tableau, schéma à cases reliées ; recherche | cases modifiables sur place, jusqu'à trois colonnes dans la largeur d'un téléphone, collage depuis un tableur, tri, export CSV ; les cases d'un schéma se placent seules, on les relie en les touchant ; le schéma tient dans la largeur de l'écran ; légende commune aux schémas d'un document ; « Coller depuis Notion » reconnaît tableaux et schémas Mermaid ; suppressions annulables |
-| **Voyages** | globe en points (ou carte à plat, d'un bouton), une tour par pays autour, allumée s'il est visité, pays visités, part du monde, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; glisser pour tourner, pincer, vue par continent ; rotation lente au repos, coupée si l'appareil demande moins de mouvement ; liste cochable au clavier ; annulable |
+| **Voyages** | globe en points (ou carte à plat, d'un bouton), une tour par pays autour, allumée s'il est visité, pays visités, part du monde, encadré à droite avec les villes visitées sous chaque pays, liste par continent | à la souris, un clic coche un pays ; au doigt, un appui le choisit et un bouton confirme ; glisser pour tourner, pincer, vue par continent ; rotation lente au repos, coupée si l'appareil demande moins de mouvement ; liste cochable au clavier ; annulable |
 | **Statistiques** | régularité, taux de réalisation, habitudes les plus suivies, évolution quotidienne/hebdomadaire/mensuelle, répartition du temps, progrès par domaine | un filtre de période pour toute la page, infobulles au survol et au clavier, **vue tableau** |
 | **Coach** | conseils, bilan de la semaine, organisation de la semaine, questions de réflexion | chaque conseil cite ses chiffres ; propositions appliquées en un clic, annulables |
 | **Historique** | toutes les actions, groupées par jour | filtres et recherche |
