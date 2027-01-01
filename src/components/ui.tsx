@@ -1,6 +1,6 @@
 import { Check, Minus, Plus, Search, Star, X } from 'lucide-react';
 import {
-  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { AreaId, Priority } from '../db/schema';
@@ -124,10 +124,11 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
   );
 }
 
-export function Progress({ value, thin, color, label }: { value: number; thin?: boolean; color?: string; label?: string }) {
+/** `cells` : nombre d'éléments comptés ; le thème Sapin découpe la barre en autant de cases. */
+export function Progress({ value, thin, color, label, cells }: { value: number; thin?: boolean; color?: string; label?: string; cells?: number }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className={`progress ${thin ? 'thin' : ''}`} role="progressbar" aria-label={label ?? 'Avancement'} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`progress ${thin ? 'thin' : ''}`} style={cells ? { '--cells': cells } as CSSProperties : undefined} role="progressbar" aria-label={label ?? 'Avancement'} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
       <div style={{ width: `${v}%`, ...(color ? { background: color } : {}) }} />
     </div>
   );

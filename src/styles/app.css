@@ -1,6 +1,6 @@
 /* ==========================================================================
    Life OS · design system
-   Sombre par défaut (bleu nuit, violet, gris), thème clair sélectionné à part.
+   Sombre par défaut (bleu nuit, violet, gris), thème clair sélectionné à part. Thème Sapin : voir sapin.css.
    Cartes de verre : translucides, sur un fond bleu nuit et violet qui se devine à travers. Seul ce qui passe
    au-dessus d'un contenu (menus, fenêtres, bulles) est flouté ou opaque. Le violet signale l'action et l'avancement ; les autres couleurs
    portent toujours un sens (domaine de vie, priorité, alerte).
@@ -105,6 +105,7 @@
 
 :root {
   --display: 'Schibsted Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tap: 36px; /* hauteur des contrôles ; 44 px au doigt */
   --tap-sm: 32px;
   --gutter: 32px;
@@ -119,7 +120,7 @@ html, body, #root { height: 100%; }
 html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; overflow-x: clip; overscroll-behavior-x: none; }
 body {
   margin: 0;
-  font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--body);
   font-size: 14px;
   line-height: 1.5;
   color: var(--text);
@@ -175,8 +176,8 @@ svg { flex: none; }
 }
 .brand { display: flex; align-items: center; gap: 11px; padding: 2px 10px 20px; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
 .logo-mark rect { fill: var(--accent-strong); }
-.logo-mark path { stroke: #fff; }
-.logo-mark circle { fill: #fff; }
+.logo-mark path { stroke: var(--on-accent); }
+.logo-mark circle { fill: var(--on-accent); }
 .label-sm { display: none; }
 .nav-section { font-size: 12px; color: var(--text-3); padding: 10px 12px 3px; }
 .nav-link {
@@ -440,7 +441,7 @@ a.more-line:hover { color: var(--accent); }
 .month-grid button.out { color: var(--text-3); }
 .month-grid button:disabled { opacity: 0.35; }
 .month-grid button[aria-current] { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.month-grid button.on { background: var(--accent-strong); color: #fff; }
+.month-grid button.on { background: var(--accent-strong); color: var(--on-accent); }
 @media (max-width: 760px), (pointer: coarse) { .month { width: 324px; } .month-grid button { height: 44px; } }
 
 .slider { appearance: none; -webkit-appearance: none; width: 100%; height: var(--tap); margin: 0; background: none; cursor: pointer; --track: linear-gradient(90deg, var(--accent) var(--fill), var(--surface-3) var(--fill)); }
@@ -478,7 +479,7 @@ a.more-line:hover { color: var(--accent); }
 /* La case dessinée fait 22 px ; le bouton qui la porte offre toute la zone tactile. */
 .check { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; border: 0; background: none; padding: 0; border-radius: 10px; }
 .check.static { color: var(--accent); }
-.box { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1.75px solid color-mix(in srgb, var(--text-3) 70%, transparent); display: grid; place-items: center; color: #fff; transition: background 0.15s, border-color 0.15s; }
+.box { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1.75px solid color-mix(in srgb, var(--text-3) 70%, transparent); display: grid; place-items: center; color: var(--on-accent); transition: background 0.15s, border-color 0.15s; }
 .box.round { border-radius: 50%; }
 .box path { stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset 0.22s var(--ease) 0.05s; }
 .box.on { background: var(--accent-strong); border-color: var(--accent-strong); }
@@ -573,7 +574,7 @@ a.more-line:hover { color: var(--accent); }
 .search input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; outline: none; padding: 0; appearance: none; }
 .search input::-webkit-search-cancel-button { filter: grayscale(1); }
 .card > .search { width: 100%; margin-bottom: 8px; }
-.badge-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-strong); color: #fff; font-size: 11px; font-style: normal; }
+.badge-count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-strong); color: var(--on-accent); font-size: 11px; font-style: normal; }
 .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 32px 0 14px; }
 .section-head h2 { font-size: 20px; }
 .self-start { align-self: flex-start; }
@@ -757,7 +758,7 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 }
 .cal .day:hover { border-color: var(--border-strong); }
 .cal .day.out { opacity: 0.45; }
-.cal .day.today .num { background: var(--accent-strong); color: #fff; }
+.cal .day.today .num { background: var(--accent-strong); color: var(--on-accent); }
 .cal .day.sel { border-color: var(--accent); }
 .cal .num { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; font-size: 13px; }
 .cal .pill { position: relative; font-size: 11.5px; line-height: 1.5; padding: 1px 5px 1px 10px; border-radius: 6px; background: var(--surface-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -801,7 +802,7 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 @media (max-width: 760px) { .habit-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: 'icon id actions' 'week week week' 'figures figures figures'; gap: 12px; padding: 14px 10px 16px; } .habit-actions { gap: 0; margin: 0 -8px 0 -8px; } .habit-figures { width: 100%; } .habit-cal { padding-top: 6px; max-width: none; } }
 .week-dots { display: flex; gap: 5px; }
 .week-dots button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0; display: grid; place-items: center; }
-.week-dots button.done { background: var(--accent-strong); color: #fff; border-color: transparent; }
+.week-dots button.done { background: var(--accent-strong); color: var(--on-accent); border-color: transparent; }
 .week-dots button.missed { border-color: var(--border-strong); }
 .week-dots button.future { opacity: 0.4; cursor: default; }
 .week-dots button.now:not(.done) { border-color: var(--accent); color: var(--text); }
@@ -911,7 +912,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .doc-block.text { font-size: 15.5px; line-height: 1.65; } .doc-block.text > .grow-text { max-width: 76ch; }
 .doc-block.table, .doc-block.diagram { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 16px 14px; }
 .doc-block:is(.heading, .text):focus-within { box-shadow: 0 0 0 8px var(--surface-2); background: var(--surface-2); }
-.block-tools { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; font-family: 'Inter Variable', system-ui, sans-serif; letter-spacing: 0; } .block-tools > .muted { margin-right: auto; font-weight: 500; }
+.block-tools { display: flex; align-items: center; gap: 2px; margin-bottom: 6px; font-family: var(--body); letter-spacing: 0; } .block-tools > .muted { margin-right: auto; font-weight: 500; }
 .organizing .doc-block:is(.heading, .text) { padding: 8px 12px 12px; border: 1px dashed var(--border-strong); }
 .doc-add { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; padding-top: 16px; border-top: 1px solid var(--border); }
 .doc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
@@ -1036,7 +1037,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .continents { padding: 6px 10px; }
 .continents section + section { border-top: 1px solid var(--border); }
 .continent { display: grid; grid-template-columns: 170px minmax(0, 1fr) 76px 18px; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 0 10px; border: 0; background: none; border-radius: 10px; text-align: left; font-size: 15px; }
-.continent > .small { font-family: 'Inter Variable', system-ui, sans-serif; font-weight: 500; letter-spacing: 0; text-align: right; }
+.continent > .small { font-family: var(--body); font-weight: 500; letter-spacing: 0; text-align: right; }
 .continent svg { color: var(--text-3); transition: transform 0.2s var(--ease); }
 .continent.open svg { transform: rotate(180deg); }
 button.continent:hover { background: var(--surface-2); }

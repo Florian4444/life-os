@@ -54,11 +54,21 @@ export function packWidgets(ids: WidgetId[], cols: Record<WidgetSize, number> = 
   return out;
 }
 
+export type Theme = 'dark' | 'light' | 'sapin';
+
+/** Thèmes, dans l'ordre où le bouton de la barre latérale les fait défiler. `bar` : couleur de la barre du navigateur. */
+export const THEMES: { id: Theme; label: string; bar: string }[] = [
+  { id: 'dark', label: 'Sombre', bar: '#090c15' },
+  { id: 'light', label: 'Clair', bar: '#f4f5f9' },
+  { id: 'sapin', label: 'Sapin', bar: '#113a2d' },
+];
+export const nextTheme = (t: Theme): Theme => THEMES[(THEMES.findIndex((x) => x.id === t) + 1) % THEMES.length].id;
+
 export interface Prefs {
   name: string;
   onboarded: boolean;
   demo: boolean;
-  theme: 'dark' | 'light';
+  theme: Theme;
   dayStart: string;
   dayEnd: string;
   goals: { sleep: number; activity: number };
@@ -91,6 +101,7 @@ export const DEFAULT_PREFS: Prefs = {
 /** Fusionne les préférences enregistrées avec les valeurs par défaut (nouveaux widgets inclus). */
 export function normalizePrefs(raw: Partial<Prefs> | undefined): Prefs {
   const p = { ...DEFAULT_PREFS, ...(raw ?? {}) } as Prefs;
+  if (!THEMES.some((t) => t.id === p.theme)) p.theme = DEFAULT_PREFS.theme;
   p.goals = { ...DEFAULT_PREFS.goals, ...(raw?.goals ?? {}) };
   p.notifications = { ...DEFAULT_PREFS.notifications, ...(raw?.notifications ?? {}) };
   p.lock = { ...DEFAULT_PREFS.lock, ...(raw?.lock ?? {}) };

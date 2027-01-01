@@ -1,5 +1,5 @@
 import {
-  Bell, Check, Database, Download, HardDrive, LayoutGrid, Moon, ShieldCheck, Sun, Upload, User,
+  Bell, Check, Database, Download, HardDrive, LayoutGrid, ShieldCheck, Sun, Upload, User,
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +14,8 @@ import { Card, Field, Modal, Seg, Stepper, useConfirm, useToast } from '../compo
 import { fmt, fmtDateTime, todayKey } from '../lib/dates';
 import { askPermission, notificationsSupported } from '../lib/notifications';
 import { hashPin, requestPersistence, storageInfo } from '../lib/security';
-import { WIDGETS, setPrefs, usePrefs } from '../lib/settings';
+import { THEMES, WIDGETS, setPrefs, usePrefs } from '../lib/settings';
+import { THEME_ICONS } from '../components/icons';
 import { dayMood, withJournalMoods } from '../lib/mood';
 import { count } from '../lib/text';
 import { SyncCard } from '../components/SyncCard';
@@ -82,7 +83,7 @@ export default function SettingsPage() {
         <Card title="Profil et apparence" icon={<User size={16} />}>
           <div className="col gap-16">
             <Field label="Prénom"><input className="input" value={prefs.name} onChange={(e) => setPrefs({ name: e.target.value })} /></Field>
-            <Field label="Thème" group><Seg label="Thème" value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={[{ id: 'dark', label: <span className="row gap-8"><Moon size={14} />Sombre</span> }, { id: 'light', label: <span className="row gap-8"><Sun size={14} />Clair</span> }]} /></Field>
+            <Field label="Thème" group><Seg label="Thème" value={prefs.theme} onChange={(theme) => setPrefs({ theme })} options={THEMES.map((t) => { const Icon = THEME_ICONS[t.id]; return { id: t.id, label: <span className="row gap-8"><Icon size={14} />{t.label}</span> }; })} /></Field>
             <div className="setting">
               <div><span className="name">Tableau de bord</span><span className="tiny muted">{count(prefs.widgets.filter((w) => w.visible).length, 'carte affichée')} sur {WIDGETS.length}</span></div>
               <Link to="/?edit=1" className="btn sm"><LayoutGrid size={14} />Personnaliser</Link>

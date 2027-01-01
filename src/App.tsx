@@ -7,7 +7,7 @@ import { ToastProvider } from './components/ui';
 import { Onboarding, LockScreen } from './components/gate';
 import { checkReminders } from './lib/notifications';
 import { requestPersistence } from './lib/security';
-import { setPrefs, usePrefs } from './lib/settings';
+import { THEMES, setPrefs, usePrefs } from './lib/settings';
 import { onReceived, start } from './sync/manager';
 import Dashboard from './pages/Dashboard';
 import Checkin from './pages/Checkin';
@@ -49,8 +49,9 @@ function Shell() {
 
   // Thème appliqué à la racine (le sombre est la valeur par défaut avant lecture des préférences).
   useEffect(() => {
-    document.documentElement.dataset.theme = prefs?.theme ?? 'dark';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', prefs?.theme === 'light' ? '#f4f5f9' : '#090c15');
+    const t = THEMES.find((x) => x.id === prefs?.theme) ?? THEMES[0];
+    document.documentElement.dataset.theme = t.id;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bar);
   }, [prefs?.theme]);
 
   // Raccourcis clavier globaux.

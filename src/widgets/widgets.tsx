@@ -9,6 +9,7 @@ import { saveHealth, saveJournal, toggleTask } from '../db/repo';
 import { TaskEditor, TaskRow } from '../components/editors';
 import { BarChart } from '../components/charts';
 import { HabitTile } from '../components/habit';
+import { Mycelium } from '../components/Mycelium';
 import { ENERGY_LABELS, MEAL_LABELS, PriorityTag } from '../components/icons';
 import { Card, Empty, Progress, Rating, useToast } from '../components/ui';
 import { useEditors } from '../components/layout';
@@ -68,6 +69,7 @@ export function DayHero() {
   const { open } = useEditors();
   const [edit, setEdit] = useState<Task | null>(null);
   const entry = useLiveQuery(() => db.health.get(today), [today]);
+  const sapin = usePrefs()?.theme === 'sapin';
   if (!s) return <section className="hero-day" />;
   const sc = dayScore(s, doneByHabit(s.habitLogs), today);
   const items = s.tasks.filter((t) => t.date === today);
@@ -78,6 +80,7 @@ export function DayHero() {
   return (
     <section className="hero-day" aria-label="Votre journée">
       <div className="hero-next">
+        {sapin && <Mycelium done={sc.tasksDone + sc.habitsDone} total={sc.tasksTotal + sc.habitsDue} />}
         <h2 className="eyebrow">{t ? 'Prochaine action' : 'Votre journée'}</h2>
         {t && next ? (
           <div className="hero-focus" key={t.id}>
@@ -127,7 +130,7 @@ function Part({ label, done, total }: { label: string; done: number; total: numb
   return (
     <div className="part">
       <div className="row between small"><span className="muted">{label}</span><span className="tabular">{total ? `${done} sur ${total}` : '–'}</span></div>
-      <Progress value={total ? (done / total) * 100 : 0} thin label={label} />
+      <Progress value={total ? (done / total) * 100 : 0} thin label={label} cells={Math.min(total, 12)} />
     </div>
   );
 }
@@ -299,6 +302,7 @@ export function WeekWidget() {
             <div className="stat"><span className="label">{plural(tasks, 'Tâche terminée')}</span><span className="value">{tasks}</span></div>
             <div className="stat"><span className="label">{plural(habits, 'Habitude tenue')}</span><span className="value">{habits}</span></div>
           </div>
+          <svg className="defs" width="0" height="0" aria-hidden><pattern id="cells" patternUnits="userSpaceOnUse" y="12" width="40" height="13"><rect width="40" height="10" /></pattern></svg>
           <BarChart height={176} max={100} format={(v) => `${Math.round(v)} %`}
             data={scores.map((x) => ({ label: fmtWeekday(x.date), full: fmt(x.date, 'EEEE d MMMM'), value: x.date > today || x.score === null ? null : Math.round(x.score * 100) }))} />
         </div>

@@ -1,6 +1,6 @@
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, GalleryHorizontalEnd, HeartPulse, History, LayoutDashboard, Lock, Moon, MoreHorizontal,
-  NotebookPen, Plus, Search, Settings, Sun, Table2, Target,
+  BarChart3, BookOpen, Bot, CalendarDays, CheckCircle2, ClipboardCheck, Earth, Flame, GalleryHorizontalEnd, HeartPulse, History, LayoutDashboard, Lock, MoreHorizontal,
+  NotebookPen, Plus, Search, Settings, Table2, Target,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,12 +9,12 @@ import type { Task } from '../db/schema';
 import { searchAll, type SearchResult } from '../lib/search';
 import { useIsMobile } from '../lib/hooks';
 import { uid } from '../lib/id';
-import { setPrefs, usePrefs } from '../lib/settings';
+import { THEMES, nextTheme, setPrefs, usePrefs } from '../lib/settings';
 import { useSyncAlert } from '../sync/manager';
 import { norm } from '../lib/text';
 import { useBackupReminder } from './backup';
 import { GoalEditor, HabitEditor, TaskEditor } from './editors';
-import { LogoMark } from './icons';
+import { LogoMark, THEME_ICONS } from './icons';
 import { Modal } from './ui';
 
 // `short` : libellé de la barre réduite (tablette) et de la barre du bas (mobile).
@@ -59,6 +59,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; onLock: () => void; canLock: boolean }) {
   const prefs = usePrefs();
   const alert = useSettingsAlert();
+  const to = nextTheme(prefs?.theme ?? 'dark');
+  const next = THEMES.find((t) => t.id === to)!;
+  const NextIcon = THEME_ICONS[to];
   return (
     <aside className="sidebar">
       <div className="brand"><LogoMark /><span>Life OS</span></div>
@@ -74,9 +77,8 @@ export function Sidebar({ onSearch, onLock, canLock }: { onSearch: () => void; o
         <Item to="/history" label="Historique" icon={History} />
         <Item to="/settings" label="Réglages" icon={Settings} alert={alert} />
         <div className="row theme-row">
-          <button className="nav-link grow" onClick={() => prefs && setPrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
-            aria-label="Changer de thème">
-            {prefs?.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}<Label long={prefs?.theme === 'light' ? 'Thème sombre' : 'Thème clair'} short={prefs?.theme === 'light' ? 'Sombre' : 'Clair'} />
+          <button className="nav-link grow" onClick={() => setPrefs({ theme: next.id })} aria-label={`Passer au thème ${next.label.toLowerCase()}`}>
+            <NextIcon size={18} /><Label long={`Thème ${next.label.toLowerCase()}`} short={next.label} />
           </button>
           {canLock && <button className="nav-link" onClick={onLock} aria-label="Verrouiller" title="Verrouiller"><Lock size={18} /></button>}
         </div>

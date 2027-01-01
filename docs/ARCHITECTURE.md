@@ -16,7 +16,7 @@ Ce document répond aux cinq points de méthode demandés avant le développemen
 | Graphiques | **SVG maison** (`src/components/charts.tsx`) | Contrôle total du rendu (marques fines, infobulles, vue tableau), aucun poids de bibliothèque, palette validée pour le daltonisme. |
 | Glisser-déposer | **dnd-kit** | Souris, tactile **et clavier** (accessibilité). |
 | Dates | **date-fns** + locale `fr` | Semaine ISO (lundi), formats français. |
-| Style | **CSS natif à variables** (un design system dans `src/styles/app.css`) | Thème sombre et thème clair sélectionnés (pas une inversion automatique), zéro dépendance. |
+| Style | **CSS natif à variables** (un design system dans `src/styles/app.css`) | Thèmes sombre et clair sélectionnés (pas une inversion automatique), zéro dépendance. Le thème Sapin et laiton tient à part, dans `src/styles/sapin.css`. |
 
 ### Pourquoi pas un backend dès la V1 ?
 
@@ -157,7 +157,7 @@ Tout le reste (planification, séries, statistiques, recherche, export, verrouil
 ## 5. Plan de développement par étapes
 
 ### Phase 1 · V1 fonctionnelle — **livrée**
-Les 8 modules, le tableau de bord personnalisable, calendrier, recherche globale, historique, export JSON/CSV et restauration, rappels locaux, code de verrouillage, thèmes sombre et clair, responsive, PWA hors ligne, tests.
+Les 8 modules, le tableau de bord personnalisable, calendrier, recherche globale, historique, export JSON/CSV et restauration, rappels locaux, code de verrouillage, thèmes sombre, clair et sapin, responsive, PWA hors ligne, tests.
 
 ### Phase 2 · Profondeur et IA (2 à 3 semaines)
 - Coach IA conversationnel (API Claude via relais serveur, consentement explicite, résumé de données minimal).

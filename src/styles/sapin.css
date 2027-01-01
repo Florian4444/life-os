@@ -1,0 +1,220 @@
+/* ==========================================================================
+   Life OS · thème Sapin et laiton
+   Verts de forêt en dégradés (pin, sapin, mousse), laiton pour l'action et l'avancement, angles coupés, jauges inclinées.
+   Ne s'applique que sous data-theme='sapin' : les thèmes sombre et clair ne lisent rien ici.
+   Graphiques : palette vérifiée sur les verts des cartes (daltonisme, contraste). La série 1 est le laiton.
+   ========================================================================== */
+
+:root[data-theme='sapin'] {
+  color-scheme: dark;
+  --bg: #0b2b22;
+  --surface-1: #14463a;
+  --surface-pop: #205a49;
+  --glass: #1c5644;
+  --glass-line: rgba(214, 240, 214, 0.16);
+  --glass-edge: 0 0 #0000;
+  --surface-2: rgba(226, 245, 214, 0.085);
+  --surface-3: rgba(226, 245, 214, 0.19);
+  --border: rgba(214, 240, 214, 0.15);
+  --border-strong: rgba(214, 240, 214, 0.3);
+  --text: #f6fbf2;
+  --text-2: #d9ecdb;
+  --text-3: #c3dec9;
+  --accent: #f5cd70;
+  --accent-strong: #f5cd70;
+  --accent-hover: #ffdf94;
+  --accent-soft: rgba(245, 205, 112, 0.17);
+  --on-accent: #33240a;
+  --good: #8fe08c;
+  --good-text: #a9eda4;
+  --warning: #ffc08a;
+  --critical: #ffd6cf;
+  --critical-strong: #b8372f;
+  --grid: rgba(214, 240, 214, 0.17);
+  --axis: #7fb193;
+  --shadow: 0 0 #0000;
+  --shadow-pop: 0 24px 64px -16px rgba(2, 14, 10, 0.8), 0 2px 8px rgba(2, 14, 10, 0.4);
+  --series-1: #f5cd70;
+  --series-2: #ff8a73;
+  --series-3: #4fd8c4;
+  --series-4: #6aa5ff;
+  --series-5: #ffb3dc;
+  --series-6: #a98dff;
+  --land: #438362;
+  --globe-land: #79b08e;
+  --globe-core: rgba(6, 30, 23, 0.5);
+  --heat-0: rgba(226, 245, 214, 0.13);
+  --heat-1: #5f7a47;
+  --heat-2: #a1934f;
+  --heat-3: #f5cd70;
+  --heat-4: #ffe3a1;
+  --display: 'Exo 2 Variable', system-ui, sans-serif;
+  --body: 'Exo 2 Variable', system-ui, sans-serif;
+
+  /* Verts des cartes, du plus courant au plus typé */
+  --tone-fir: linear-gradient(160deg, #24684a, #1c5644 55%, #17483b);
+  --tone-moss: linear-gradient(205deg, #2f6641, #215d47 48%, #164639);
+  --tone-pine: linear-gradient(150deg, #123e36, #1b5647 55%, #276848);
+  --tone-deep: linear-gradient(155deg, #236650, #174a3c);
+  --brass: linear-gradient(150deg, #fadf9a, #f1c463 60%, #e5b04a);
+  --cut: 18px;
+}
+@media (max-width: 760px) { :root[data-theme='sapin'] { --cut: 14px; } }
+
+[data-theme='sapin'] {
+  /* Fond : une trouée de lumière en haut à droite, le sous-bois en bas. */
+  & body::before {
+    background:
+      radial-gradient(56rem 39rem at 92% -6%, #3c7549, rgba(60, 117, 73, 0) 70%),
+      radial-gradient(56rem 47rem at 30% 108%, #1d5a40, rgba(29, 90, 64, 0) 66%),
+      linear-gradient(165deg, #113a2d, #08231c 50%, #0b2b22);
+  }
+  & body { font-size: 14.5px; }
+  & :is(h1, h2, h3, h4) { letter-spacing: 0; }
+  & :is(.figure, .hero-title, .stat .value, .topbar h1, .doc-title, .onboard h1, .goal-pct, .globe-stats dd) { letter-spacing: -0.01em; font-weight: 600; }
+
+  /* ---------- Cartes aux angles coupés ----------
+     Le fond est peint par un pseudo-élément : lui seul est découpé, les infobulles des graphiques peuvent dépasser. */
+  & :is(.card, .checkin-strip, .hero-next, .hero-side, .doc-block.table, .doc-block.diagram) {
+    position: relative; isolation: isolate; background: none; border: 0; border-radius: 4px; box-shadow: none;
+  }
+  & :is(.card, .checkin-strip, .hero-next, .hero-side, .doc-block.table, .doc-block.diagram)::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--tone, var(--tone-fir)); border-radius: 4px;
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  }
+  & .card:has(.chart-tip) { z-index: 3; }
+  & .widget:has(.chart-tip) { position: relative; z-index: 3; }
+  & :is(.widget:nth-child(4n + 2), .grid > .card:nth-child(3n + 2), .split > .col:last-child > .card:first-child) { --tone: var(--tone-moss); }
+  & :is(.widget:nth-child(4n + 3), .grid > .card:nth-child(3n), .col > .card:nth-child(3n + 2)) { --tone: var(--tone-pine); }
+  & :is(.widget:nth-child(4n), .col > .card:nth-child(3n), .checkin-strip, .stats) { --tone: var(--tone-deep); }
+
+  /* ---------- Navigation ---------- */
+  & .sidebar { background: linear-gradient(185deg, rgba(26, 82, 64, 0.94), rgba(14, 53, 43, 0.96) 45%, rgba(10, 41, 34, 0.97)); }
+  & .nav-link { border-radius: 4px; }
+  & .nav-link.active { background: var(--accent); color: var(--on-accent); }
+  & .nav-link.active svg { color: inherit; }
+  & .mobile-nav { background: rgba(14, 53, 43, 0.95); }
+  & .mobile-nav .active { color: var(--accent); }
+
+  /* ---------- Contrôles ---------- */
+  & :is(.btn, .input, .textarea:not(.bare), .seg, .seg button, .stepper, .stepper button, .number > button, .rating button, .chip, .kbd, .option, .popover, .tile-icon,
+    .icon-grid button, .month-grid button, .week-dots button, .event-date, .event-line, .cal .day, .cal .num, .cal .pill, .task, .item, .line, .strip, .notice, .toast,
+    .palette, .palette-item, .prompt-card, .checkin-strip .mark, .chart-tip, .map-tip, .globe-stats > div, .slot, .choice button, .node-panel, .swatch, .timeline .block,
+    .country, .continent, .habit-tile, .empty .icon, .deck-tile, .doc-table-scroll, .starter, .drag-handle, .tabs button) { border-radius: 4px; }
+  & .box:not(.round) { border-radius: 3px; }
+  & .box { border-color: var(--accent); }
+  & :is(.modal, .deck-card) { border-radius: 8px; }
+  & .logo-mark rect { rx: 5px; }
+  & .btn:not(.primary, .ghost, .danger, .on) { border-color: transparent; background: rgba(226, 245, 214, 0.17); }
+  & .btn:not(.primary, .ghost, .danger, .on):hover { background: rgba(226, 245, 214, 0.26); }
+  & .popover { background: #1b5443; }
+  & .strip.demo .link { color: #ffe3a1; }
+  & .seg { background: rgba(6, 30, 23, 0.34); }
+  & .cal .day { background: rgba(6, 30, 23, 0.24); }
+  & .cal .pill { background: rgba(226, 245, 214, 0.15); }
+  & .overlay { background: rgba(3, 18, 13, 0.68); }
+  & .seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  & .switch i { background: var(--text); }
+  & [aria-checked='true'] > .switch i { background: var(--on-accent); }
+  & .rating button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  /* ---------- Jauges inclinées ---------- */
+  & .progress { height: 9px; border-radius: 1px; transform: skewX(-24deg); }
+  & .progress.thin { height: 8px; }
+  & .progress > div { border-radius: 0; }
+  & .progress[style*='--cells'] {
+    height: 11px; overflow: visible;
+    -webkit-mask: linear-gradient(90deg, #000 calc(100% - 4px), #0000 0) 0 0 / calc((100% + 4px) / var(--cells)) 100%;
+    mask: linear-gradient(90deg, #000 calc(100% - 4px), #0000 0) 0 0 / calc((100% + 4px) / var(--cells)) 100%;
+  }
+  & .hbar .track, & .hbar .fill, & .segbar { border-radius: 1px; }
+  & .hbar .track { transform: skewX(-24deg); }
+  & .segbar.tall > div { border-radius: 1px; color: #1b1606; }
+  & .level-dots i { border-radius: 1px; transform: skewX(-24deg); }
+  & .days28 { gap: 5px 4px; }
+  & .days28 i { border-radius: 1px; transform: skewX(-18deg); }
+  & .lg-bar { border-radius: 1px; transform: skewX(-24deg); }
+  /* Votre semaine : chaque barre est une pile de cases (motif posé par la carte). */
+  & .week .bar-mark { fill: url('#cells') #f5cd70; }
+  & #cells rect { fill: var(--series-1); }
+
+  /* ---------- Votre journée : trois cartes, et le réseau ---------- */
+  & .hero-day { grid-template-columns: minmax(0, 2.7fr) minmax(0, 1fr); gap: 16px; background: none; border: 0; box-shadow: none; }
+  & .hero-next { grid-row: span 2; --tone: linear-gradient(112deg, #164536, #17503a 42%, #2a6c4a 72%, #467f4e); min-height: 366px; }
+  & .hero-next > :not(.mycelium) { max-width: 54%; }
+  & .hero-side { border: 0; padding: 20px 22px; }
+  & .hero-side .eyebrow { font-size: 16px; font-weight: 600; color: var(--text); }
+  /* Avancement : la carte de laiton, encre brune */
+  & .hero-side:not(.hero-energy) {
+    --tone: var(--brass); --text: #33240a; --text-2: #4b380c; --text-3: #4b380c; --accent: #33240a; --surface-3: #c8983a; color: var(--text);
+  }
+  & .hero-side .figure { font-size: 54px; }
+  /* Énergie : cinq marches, allumées jusqu'au niveau choisi */
+  & .hero-energy { --tone: linear-gradient(200deg, #2c6c4f, #184b3b); }
+  & .hero-energy .rating-wrap { justify-content: flex-end; }
+  & .hero-energy :is(.rating-value, .rating-value.faint) { position: absolute; right: 22px; top: 21px; font: inherit; font-size: 13.5px; letter-spacing: 0; color: var(--text-2); }
+  & .hero-energy .rating { align-items: end; }
+  & .hero-energy .rating button { position: relative; height: 62px; border: 0; background: none; }
+  & .hero-energy .rating svg { display: none; }
+  & .hero-energy .rating button::before {
+    content: ''; position: absolute; inset: auto 2px 0; height: calc(16px + 11px * var(--step)); border-radius: 1px; background: var(--surface-3); transform: skewX(-10deg); transition: background 0.25s;
+  }
+  & .hero-energy .rating button:nth-child(1) { --step: 0; } & .hero-energy .rating button:nth-child(2) { --step: 1; } & .hero-energy .rating button:nth-child(3) { --step: 2; }
+  & .hero-energy .rating button:nth-child(4) { --step: 3; } & .hero-energy .rating button:nth-child(5) { --step: 4; }
+  & .hero-energy .rating button:hover::before { background: var(--border-strong); }
+  & .hero-energy .rating button:is(.on, :has(~ .on))::before { background: var(--accent); }
+
+  /* ---------- Habitudes du jour : une habitude faite devient une plaque de laiton ---------- */
+  & .habit-list { gap: 6px; margin: 0; }
+  & .habit-tile { padding-right: 12px; background: var(--surface-2); }
+  & .habit-tile:hover { background: rgba(226, 245, 214, 0.14); }
+  & .habit-tile.on {
+    --text: #33240a; --text-2: #4b380c; --text-3: #4b380c; --accent: #33240a; --accent-strong: #33240a; --on-accent: #f5cd70; --accent-soft: rgba(51, 36, 10, 0.13);
+    background: #f3c969; color: var(--text);
+  }
+  & .habit-tile.on .name { color: var(--text); }
+
+  /* ---------- Divers ---------- */
+  & .deck-card::after { background: #08231c; }
+  & .t0 { background-image: linear-gradient(155deg, #2b6f50, #0f3a2b); } & .t1 { background-image: linear-gradient(155deg, #226a72, #0e353d); }
+  & .t2 { background-image: linear-gradient(155deg, #75601c, #352a0c); } & .t3 { background-image: linear-gradient(155deg, #4a7236, #1d3616); }
+  & .t4 { background-image: linear-gradient(155deg, #8a512c, #42240f); }
+  & .borders { stroke: #0e352b; }
+  & .stars .on { color: var(--accent); }
+}
+
+/* Réseau de la carte Votre journée (composant Mycelium, présent seulement dans ce thème) */
+.mycelium { position: absolute; z-index: -1; right: 0; bottom: 0; width: 45%; height: 100%; pointer-events: none; }
+.mycelium .hairs { fill: none; stroke: #9ccba0; stroke-width: 1.3; opacity: 0.6; }
+.mycelium .tip { fill: #9ccba0; }
+.mycelium .vein { fill: none; stroke: #9ccba0; stroke-width: 2.5; opacity: 0.8; }
+.mycelium .vein.glow { stroke: #f5cd70; stroke-width: 3.5; }
+.mycelium .knot { fill: #1d5840; stroke: #9ccba0; stroke-width: 3; }
+.mycelium .glow { opacity: 0; transition: opacity 0.6s var(--ease); }
+.mycelium .glow.on { opacity: 1; }
+.mycelium .halo { fill: #f5cd70; opacity: 0.16; }
+.mycelium .core { fill: #f5cd70; }
+.mycelium .eye { fill: #1d5840; }
+.defs { position: absolute; }
+
+@media (max-width: 1000px) {
+  [data-theme='sapin'] .hero-day { grid-template-columns: 1fr 1fr; }
+  [data-theme='sapin'] .hero-next { grid-row: auto; min-height: 320px; }
+}
+@media (max-width: 760px) {
+  [data-theme='sapin'] {
+    & .hero-day { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    & .hero-next { min-height: 0; padding-bottom: 76px; }
+    & .hero-next > :not(.mycelium) { max-width: none; }
+    & .hero-next > .hero-then { max-width: 60%; margin-top: 0; }
+    & .hero-then > span { max-width: 100%; }
+    & .mycelium { width: 100%; height: 152px; }
+    & .hero-side { padding: 16px; }
+    & .hero-side .figure { font-size: 36px; }
+    & .hero-energy :is(.rating-value, .rating-value.faint) { right: 16px; top: 14px; }
+    & .hero-energy .rating button { height: 56px; }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme='sapin'] .sidebar { background: #0e352b; }
+}

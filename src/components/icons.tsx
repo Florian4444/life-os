@@ -1,10 +1,13 @@
 import {
   Apple, BedDouble, BicepsFlexed, BookOpen, Brain, BrushCleaning, ChevronDown, ChevronUp, ChevronsUp, Euro, Flower2, GlassWater, Guitar,
   HandHeart, Heart, Laptop, Moon, Palette, PenLine, PersonCycling, PersonRunning, PersonSwimming, PersonWalking, Phone, PhoneOff, Pill,
-  Salad, Sparkles, Speech, Sprout, Sun, Target, Toothbrush, type LucideIcon,
+  Salad, Sparkles, Speech, Sprout, Sun, Target, Toothbrush, TreePine, type LucideIcon,
 } from 'lucide-react';
 import type { Priority } from '../db/schema';
 import { PRIORITIES } from '../lib/areas';
+import type { Theme } from '../lib/settings';
+
+export const THEME_ICONS: Record<Theme, LucideIcon> = { dark: Moon, light: Sun, sapin: TreePine };
 
 /* ---------- Habitudes ---------- */
 

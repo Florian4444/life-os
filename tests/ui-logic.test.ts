@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/db/schema';
 import { backupStatus } from '../src/db/backup';
 import { nextAction } from '../src/lib/planner';
-import { MID_COLS, WIDGETS, normalizePrefs, packWidgets, type WidgetId } from '../src/lib/settings';
+import { myceliumSteps } from '../src/lib/mycelium';
+import { MID_COLS, THEMES, WIDGETS, nextTheme, normalizePrefs, packWidgets, type WidgetId } from '../src/lib/settings';
 import { goalRateDisplay } from '../src/lib/stats';
 import { count, plural } from '../src/lib/text';
 import { parseTime } from '../src/lib/dates';
@@ -86,5 +87,23 @@ describe('textes et chiffres', () => {
     expect(parseTime('18:45')).toBe('18:45');
     expect(parseTime('25:00')).toBeNull();
     expect(parseTime('abc')).toBeNull();
+  });
+});
+
+describe('thèmes', () => {
+  it('fait défiler tous les thèmes puis revient au premier', () => {
+    const seen = THEMES.reduce<string[]>((a) => [...a, nextTheme(a.at(-1) as 'dark')], ['dark']);
+    expect(seen).toEqual(['dark', 'light', 'sapin', 'dark']);
+  });
+  it('garde le thème choisi, et revient au sombre si la valeur est inconnue', () => {
+    expect(normalizePrefs({ theme: 'sapin' }).theme).toBe('sapin');
+    expect(normalizePrefs({ theme: 'ocean' as 'dark' }).theme).toBe('dark');
+  });
+  it('allume le réseau au rythme des actions, et entièrement quand tout est fait', () => {
+    const at = (done: number, total: number) => myceliumSteps(done, total, 17);
+    expect([at(0, 0), at(0, 9), at(1, 9), at(4, 9), at(9, 9)]).toEqual([0, 0, 1, 7, 17]);
+    expect([at(1, 40), at(39, 40), at(40, 40)]).toEqual([1, 16, 17]);
+    // Jusqu'à 17 actions, chacune allume quelque chose de plus.
+    for (let total = 1; total <= 17; total++) for (let d = 1; d <= total; d++) expect(at(d, total)).toBeGreaterThan(at(d - 1, total));
   });
 });
