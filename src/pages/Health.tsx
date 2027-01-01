@@ -16,13 +16,13 @@ import { useIsMobile, useToday } from '../lib/hooks';
 import { withJournalMoods } from '../lib/mood';
 import { usePrefs } from '../lib/settings';
 import { mean, timeByArea } from '../lib/stats';
-import { count, plural } from '../lib/text';
+import { count } from '../lib/text';
 
 const num = (v: number | null | undefined, d = 1) => (v == null ? '–' : v.toLocaleString('fr-FR', { maximumFractionDigits: d }));
 /** Valeur et unité, ou « – » seul quand rien n'est saisi. */
 const withUnit = (v: number | null, unit: string) => (v === null ? '–' : <>{num(v)}<small> {unit}</small></>);
 
-type ChartId = 'sleep' | 'mood' | 'activity' | 'water';
+type ChartId = 'sleep' | 'mood' | 'activity' | 'meals';
 
 export default function Health() {
   const [params, setParams] = useSearchParams();
@@ -51,7 +51,7 @@ export default function Health() {
 
   const days = lastDays(period, today);
   const by = new Map(all.map((h) => [h.date, h]));
-  const pts = (k: 'sleepHours' | 'activityMinutes' | 'waterGlasses' | 'energy' | 'mood') =>
+  const pts = (k: 'sleepHours' | 'activityMinutes' | 'mealQuality' | 'energy' | 'mood') =>
     days.map((d) => ({ label: fmt(d, period > 7 ? 'd/M' : 'EEE'), full: fmtLong(d), value: by.get(d)?.[k] ?? null }));
   const inPeriod = days.map((d) => by.get(d)).filter((h) => !!h);
   const nights = inPeriod.filter((h) => h.sleepHours != null).length;
@@ -77,9 +77,9 @@ export default function Health() {
         <BarChart data={pts('activityMinutes')} color="var(--series-3)" format={(v) => `${Math.round(v)} min`} reference={{ value: goals.activity, label: `${goals.activity} min` }} />
       </ChartCard>
     ),
-    water: (
-      <ChartCard key="water" title="Eau" subtitle="Verres de 25 cl par jour, objectif en pointillé" table={{ head: ['Jour', 'Verres'], rows: pts('waterGlasses').map((p) => [p.full, p.value ?? '–']) }}>
-        <BarChart data={pts('waterGlasses')} color="var(--series-4)" format={(v) => num(v, 1)} reference={{ value: goals.water, label: `${goals.water}` }} />
+    meals: (
+      <ChartCard key="meals" title="Qualité de repas" subtitle="De 1 à 5" table={{ head: ['Jour', 'Qualité'], rows: pts('mealQuality').map((p) => [p.full, p.value ?? '–']) }}>
+        <BarChart data={pts('mealQuality')} color="var(--series-4)" format={(v) => num(v)} max={5} />
       </ChartCard>
     ),
   };
@@ -105,11 +105,11 @@ export default function Health() {
             { label: 'Sommeil moyen', value: withUnit(mean(inPeriod.map((h) => h.sleepHours)), 'h'), hint: nights ? `sur ${count(nights, 'nuit saisie')}` : undefined },
             { label: 'Énergie moyenne', value: withUnit(mean(inPeriod.map((h) => h.energy)), 'sur 5') },
             { label: 'Activité', value: active.length ? durationLabel(active.reduce((a, h) => a + h.activityMinutes!, 0)) : '–', hint: active.length ? `sur ${count(active.length, 'jour saisi')}` : undefined },
-            { label: 'Eau par jour', value: ((w) => withUnit(w, plural(w ?? 0, 'verre')))(mean(inPeriod.map((h) => h.waterGlasses))) },
+            { label: 'Repas en moyenne', value: withUnit(mean(inPeriod.map((h) => h.mealQuality)), 'sur 5') },
           ]} />
           {mobile ? (
             <>
-              <div className="toolbar"><Seg label="Graphique affiché" value={chart} onChange={setChart} options={[{ id: 'sleep', label: 'Sommeil' }, { id: 'mood', label: 'Humeur' }, { id: 'activity', label: 'Activité' }, { id: 'water', label: 'Eau' }]} /></div>
+              <div className="toolbar"><Seg label="Graphique affiché" value={chart} onChange={setChart} options={[{ id: 'sleep', label: 'Sommeil' }, { id: 'mood', label: 'Humeur' }, { id: 'activity', label: 'Activité' }, { id: 'meals', label: 'Repas' }]} /></div>
               {charts[chart]}
             </>
           ) : <div className="grid grid-2">{Object.values(charts)}</div>}

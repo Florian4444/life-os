@@ -8,7 +8,7 @@ export function checkinLeft(health?: HealthEntry | null, journal?: JournalEntry 
     ['sommeil', health?.sleepHours],
     ['énergie', health?.energy],
     ['humeur', dayMood(health, journal)],
-    ['eau', health?.waterGlasses],
+    ['repas', health?.mealQuality],
     ['activité', health?.activityMinutes],
     ['quelques mots', journal && journalText(journal) ? 1 : null],
   ] as const).filter(([, v]) => v == null).map(([k]) => k);

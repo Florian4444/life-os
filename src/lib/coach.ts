@@ -140,12 +140,12 @@ export function insights(s: Snapshot, prefs: Pick<Prefs, 'goals'>, today: DayKey
       basis: `Énergie moyenne ${one(mean(energy7)!)} sur 5, sur ${energy7.length} jours saisis.`,
     });
   }
-  const water7 = health7.map((h) => h.waterGlasses).filter((x): x is number => typeof x === 'number');
-  if (water7.length >= 4 && mean(water7)! < prefs.goals.water * 0.75) {
+  const meals7 = health7.map((h) => h.mealQuality).filter((x): x is number => typeof x === 'number');
+  if (meals7.length >= 4 && mean(meals7)! <= 2.5) {
     out.push({
-      id: 'water-low', tone: 'info', title: 'Hydratation à renforcer',
-      detail: 'Associez un verre d\'eau à des moments fixes : réveil, chaque repas, retour à la maison.',
-      basis: `${one(mean(water7)!)} verres par jour en moyenne (${water7.length} jours saisis), objectif ${prefs.goals.water}.`,
+      id: 'meals-low', tone: 'info', title: 'Repas à améliorer cette semaine',
+      detail: 'Prévoyez à l\'avance deux ou trois repas simples : les jours chargés, le choix sera déjà fait.',
+      basis: `Qualité moyenne ${one(mean(meals7)!)} sur 5, sur ${meals7.length} jours saisis.`,
     });
   }
 

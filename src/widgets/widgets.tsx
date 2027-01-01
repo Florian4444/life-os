@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Droplets, Flame, Hourglass, Moon, NotebookPen, Plus, Repeat, Target, TrendingUp,
+  ArrowRight, Bot, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Flame, Hourglass, Moon, NotebookPen, Repeat, Target, TrendingUp, Utensils,
 } from 'lucide-react';
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,7 +9,7 @@ import { saveHealth, saveJournal, toggleTask } from '../db/repo';
 import { TaskEditor, TaskRow } from '../components/editors';
 import { BarChart } from '../components/charts';
 import { HabitTile } from '../components/habit';
-import { ENERGY_LABELS, PriorityTag } from '../components/icons';
+import { ENERGY_LABELS, MEAL_LABELS, PriorityTag } from '../components/icons';
 import { Card, Empty, Progress, Rating, useToast } from '../components/ui';
 import { useEditors } from '../components/layout';
 import { areaColor, areaLabel } from '../lib/areas';
@@ -257,11 +257,10 @@ export function WellbeingWidget() {
   const entry = useLiveQuery(() => db.health.get(today), [today]);
   const last = useLiveQuery(() => db.health.where('date').below(today).reverse().filter((h) => h.sleepHours != null).first(), [today]);
   const sleep = entry?.sleepHours ?? null;
-  const water = entry?.waterGlasses ?? null;
-  const goal = prefs?.goals.water ?? 8;
+  const meals = entry?.mealQuality ?? null;
   return (
-    <WidgetCard title="Sommeil et hydratation" icon={<Moon size={16} />} link={{ to: '/checkin', label: 'Saisir' }}
-      summary={[sleep !== null && `${dec(sleep)} h`, water !== null && count(water, 'verre')].filter(Boolean).join(' · ') || 'À saisir'}>
+    <WidgetCard title="Sommeil et repas" icon={<Moon size={16} />} link={{ to: '/checkin', label: 'Saisir' }}
+      summary={[sleep !== null && `${dec(sleep)} h`, meals !== null && `repas ${meals} sur 5`].filter(Boolean).join(' · ') || 'À saisir'}>
       <div className="duo">
         <div className="stat">
           <span className="label"><Moon size={14} aria-hidden />Nuit dernière</span>
@@ -269,10 +268,10 @@ export function WellbeingWidget() {
           <span className="hint">{sleep !== null ? `Objectif : ${dec(prefs?.goals.sleep ?? 8)} h` : last ? `Dernière nuit saisie : ${dec(last.sleepHours!)} h, le ${fmtShort(last.date)}` : 'Non renseignée'}</span>
         </div>
         <div className="stat">
-          <span className="label"><Droplets size={14} aria-hidden />Eau</span>
-          <span className="value">{water ?? '–'}<small> sur {count(goal, 'verre')}</small></span>
-          <div className="glasses" aria-hidden>{Array.from({ length: goal }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</div>
-          <button className="btn sm" onClick={() => saveHealth(today, { waterGlasses: (water ?? 0) + 1 })}><Plus size={14} />Un verre</button>
+          <span className="label"><Utensils size={14} aria-hidden />Qualité de repas</span>
+          <span className="value">{meals ?? '–'}<small> sur 5</small></span>
+          <span className="hint">{meals ? MEAL_LABELS[meals - 1] : 'Non renseignée'}</span>
+          <Rating bare label="Qualité de repas" value={meals} labels={MEAL_LABELS} onChange={(mealQuality) => saveHealth(today, { mealQuality })} />
         </div>
       </div>
     </WidgetCard>

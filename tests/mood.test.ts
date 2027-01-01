@@ -63,7 +63,7 @@ describe('point du jour', () => {
 
   it('dit ce qui n\'est pas encore noté, d\'où que vienne la réponse', async () => {
     expect(await left()).toHaveLength(CHECKIN_ITEMS);
-    await saveHealth(D, { sleepHours: 7, waterGlasses: 0 });
+    await saveHealth(D, { sleepHours: 7, mealQuality: 4 });
     await saveJournal(D, { mood: 3, wins: 'Rapport bouclé' });
     expect(await left()).toEqual(['énergie', 'activité']);
     await saveJournal(D, { wins: '  ' });

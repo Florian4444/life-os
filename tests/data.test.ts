@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/db';
-import { createGoal, createHabit, createTask, toggleHabit, toggleTask } from '../src/db/repo';
+import { createGoal, createHabit, createTask, saveHealth, toggleHabit, toggleTask } from '../src/db/repo';
 import { exportAll, importAll, validateBackup, wipeAll } from '../src/db/backup';
 import { insights } from '../src/lib/coach';
 import { goalStats, regularityStreak } from '../src/lib/stats';
-import { todayKey } from '../src/lib/dates';
+import { shiftKey, todayKey } from '../src/lib/dates';
 
 const snapshot = async () => ({
   tasks: await db.tasks.toArray(), goals: await db.goals.toArray(), habits: await db.habits.toArray(),
@@ -37,8 +37,16 @@ describe('données', () => {
   });
 
   it('le coach n\'invente rien sans données', async () => {
-    const ins = insights(await snapshot(), { goals: { sleep: 8, water: 8, activity: 30 } });
+    const ins = insights(await snapshot(), { goals: { sleep: 8, activity: 30 } });
     expect(ins.map((i) => i.id)).toEqual(['coverage']);
+  });
+
+  it('le coach signale des repas de faible qualité, à partir de quatre jours saisis', async () => {
+    const ids = async () => insights(await snapshot(), { goals: { sleep: 8, activity: 30 } }).map((i) => i.id);
+    for (const n of [0, 1, 2]) await saveHealth(shiftKey(todayKey(), -n), { mealQuality: 2 });
+    expect(await ids()).not.toContain('meals-low');
+    await saveHealth(shiftKey(todayKey(), -3), { mealQuality: 2 });
+    expect(await ids()).toContain('meals-low');
   });
 
   it('régularité et objectifs', async () => {

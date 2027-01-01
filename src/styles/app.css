@@ -645,9 +645,8 @@ button.event-line:hover, .event-line.on { background: var(--surface-2); }
 .event-date span { font-size: 11px; color: var(--text-2); }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .duo > * + * { border-left: 1px solid var(--border); padding-left: 20px; }
-.glasses { display: flex; gap: 4px; padding-top: 6px; }
-.glasses i { flex: 1; max-width: 26px; height: 8px; border-radius: 3px; background: var(--surface-3); transition: background 0.2s; }
-.glasses i.on { background: var(--series-4); }
+.duo .rating-wrap { margin-top: 8px; } .duo .rating { display: grid; grid-template-columns: repeat(5, minmax(0, 40px)); width: 100%; } .duo .rating button { width: auto; }
+@media (max-width: 760px) { .duo:has(.rating) { grid-template-columns: 1fr; gap: 16px; } .duo:has(.rating) > * + * { border-left: 0; border-top: 1px solid var(--border); padding: 16px 0 0; } .duo .rating { grid-template-columns: repeat(5, 1fr); } .duo .rating-wrap { width: 100%; } }
 .week { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 24px; align-items: center; }
 .week-figures { display: flex; flex-direction: column; gap: 14px; }
 .week-figures .stat + .stat .value { font-size: 22px; }
@@ -892,7 +891,7 @@ table.data td.num, table.data th.num { text-align: right; font-family: inherit; 
 .measure.sub { padding-top: 0; }
 .measure-icon { width: 20px; display: grid; place-items: center; color: var(--text-3); flex: none; }
 .measure-text { flex: 1; min-width: 0; } .measure-text > .tiny { display: block; } .measure-text .set { color: var(--text); }
-.measure .stepper .v { min-width: 72px; } .measure .glasses { max-width: 210px; }
+.measure .stepper .v { min-width: 72px; }
 .measure-texts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; padding-top: 10px; }
 .time-form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @media (max-width: 760px) { .measure.wide { flex-wrap: wrap; gap: 8px 12px; } .measure.wide .measure-text { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .measure.wide .rating-wrap { width: 100%; } .measure.wide .rating { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; } .measure.wide .rating button { width: auto; } .measure.sub { padding-bottom: 12px; } .measure.sub .measure-icon { display: none; } .measure-texts { grid-template-columns: 1fr; } }

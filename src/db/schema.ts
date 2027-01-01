@@ -84,7 +84,8 @@ export interface HealthEntry {
   sleepQuality?: number | null; // 1-5
   activityMinutes?: number | null;
   activityType?: string | null;
-  waterGlasses?: number | null; // verres de 25 cl
+  waterGlasses?: number | null; // verres de 25 cl ; n'est plus saisi, les anciennes valeurs restent dans l'export
+  mealQuality?: number | null; // 1-5
   energy?: number | null; // 1-5
   mood?: number | null; // 1-5
   note?: string;

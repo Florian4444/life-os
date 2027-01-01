@@ -1,12 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, Droplets, Moon, Smile, Zap, type LucideIcon } from 'lucide-react';
+import { Activity, Moon, Smile, Utensils, Zap, type LucideIcon } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { db } from '../db/db';
 import { saveHealth, saveMood } from '../db/repo';
 import { dayMood } from '../lib/mood';
 import { usePrefs } from '../lib/settings';
-import { count, dec } from '../lib/text';
-import { ENERGY_LABELS, MOOD_LABELS, SLEEP_LABELS } from './icons';
+import { dec } from '../lib/text';
+import { ENERGY_LABELS, MEAL_LABELS, MOOD_LABELS, SLEEP_LABELS } from './icons';
 import { AutoText, Rating, Stepper } from './ui';
 
 /**
@@ -25,7 +25,6 @@ export function DayMeasures({ date, brief, onReady }: { date: string; brief?: bo
   const goals = prefs.goals;
   const entry = ready ? loaded.entry : undefined;
   const mood = ready ? loaded.mood : null;
-  const water = entry?.waterGlasses ?? null;
   const set = (p: Parameters<typeof saveHealth>[1]) => saveHealth(date, p);
   return (
     <div className="measures">
@@ -43,9 +42,8 @@ export function DayMeasures({ date, brief, onReady }: { date: string; brief?: bo
       <Measure wide icon={Smile} label="Humeur" hint={level(mood, MOOD_LABELS)}>
         <Rating bare label="Humeur" value={mood} labels={MOOD_LABELS} onChange={(m) => saveMood(date, m)} />
       </Measure>
-      <Measure icon={Droplets} label="Eau" hint={<><span>Objectif : {count(goals.water, 'verre')} de 25 cl</span>
-        <span className="glasses" aria-hidden>{Array.from({ length: Math.max(goals.water, water ?? 0) }, (_, i) => <i key={i} className={i < (water ?? 0) ? 'on' : ''} />)}</span></>}>
-        <Stepper label="Verres d'eau" value={water} start={1} max={40} format={(v) => count(v, 'verre')} onChange={(waterGlasses) => set({ waterGlasses })} />
+      <Measure wide icon={Utensils} label="Qualité de repas" hint={level(entry?.mealQuality, MEAL_LABELS)}>
+        <Rating bare label="Qualité de repas" value={entry?.mealQuality} labels={MEAL_LABELS} onChange={(mealQuality) => set({ mealQuality })} />
       </Measure>
       <Measure icon={Activity} label="Activité" hint={`Objectif : ${goals.activity} min`}>
         <Stepper label="Activité physique" value={entry?.activityMinutes} start={goals.activity} step={5} max={600} format={(v) => `${v} min`} onChange={(activityMinutes) => set({ activityMinutes })} />

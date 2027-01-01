@@ -80,6 +80,7 @@ export function EnergyIcon({ level, size = 20 }: { level: number; size?: number 
 export const MOOD_LABELS = ['Très mauvaise', 'Mauvaise', 'Neutre', 'Bonne', 'Excellente'];
 export const ENERGY_LABELS = ['Épuisé', 'Fatigué', 'Correct', 'En forme', 'Plein d\'énergie'];
 export const SLEEP_LABELS = ['Très mauvaise', 'Mauvaise', 'Moyenne', 'Bonne', 'Excellente'];
+export const MEAL_LABELS = SLEEP_LABELS;
 
 /* ---------- Priorité : forme, texte et couleur ---------- */
 

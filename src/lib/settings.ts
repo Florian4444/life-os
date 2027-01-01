@@ -15,7 +15,7 @@ export const WIDGETS: { id: WidgetId; label: string; size: WidgetSize }[] = [
   { id: 'tasks', label: 'À faire aujourd\'hui', size: 'L' },
   { id: 'habits', label: 'Habitudes du jour', size: 'S' },
   { id: 'goals', label: 'Objectifs', size: 'M' },
-  { id: 'wellbeing', label: 'Sommeil et hydratation', size: 'M' },
+  { id: 'wellbeing', label: 'Sommeil et repas', size: 'M' },
   { id: 'week', label: 'Votre semaine', size: 'L' },
   { id: 'streak', label: 'Régularité', size: 'S' },
   { id: 'events', label: 'Événements à venir', size: 'S' },
@@ -61,7 +61,7 @@ export interface Prefs {
   theme: 'dark' | 'light';
   dayStart: string;
   dayEnd: string;
-  goals: { sleep: number; water: number; activity: number };
+  goals: { sleep: number; activity: number };
   widgets: { id: WidgetId; visible: boolean }[];
   notifications: {
     enabled: boolean;
@@ -81,7 +81,7 @@ export const DEFAULT_PREFS: Prefs = {
   theme: 'dark',
   dayStart: '08:00',
   dayEnd: '20:00',
-  goals: { sleep: 8, water: 8, activity: 30 },
+  goals: { sleep: 8, activity: 30 },
   widgets: WIDGETS.map((w) => ({ id: w.id, visible: true })),
   notifications: { enabled: false, planning: '08:30', journal: '21:30', habits: true, tasks: true },
   lock: { enabled: false, autoLockMin: 10 },

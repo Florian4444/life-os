@@ -70,7 +70,7 @@ export async function loadDemo(): Promise<void> {
     health.push({
       date: d, sleepHours: sleep, sleepQuality: Math.min(5, Math.max(1, Math.round(sleep - 4 + r()))),
       activityMinutes: r() < 0.35 ? 0 : Math.round(15 + r() * 60), activityType: r() < 0.5 ? 'Marche' : 'Course',
-      waterGlasses: Math.round(4 + r() * 5), energy: Math.min(5, Math.max(1, Math.round(sleep - 4.2 + r() * 1.6))),
+      mealQuality: Math.round(2 + r() * 3), energy: Math.min(5, Math.max(1, Math.round(sleep - 4.2 + r() * 1.6))),
       mood: Math.min(5, Math.max(1, Math.round(2.5 + r() * 2.5))), note: '', updatedAt: at(d, 22),
     });
   }

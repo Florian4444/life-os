@@ -30,7 +30,7 @@ Un backend (comptes, base distante, synchronisation) apporte la synchronisation 
 - **Sauvegarde JSON versionnée** (`format`, `version`) et **restauration validée** avant toute écriture (tout ou rien).
 - **Aucune valeur inventée** : une statistique sans donnée vaut « – », jamais 0.
 - **Rappel de sauvegarde** discret sur le tableau de bord si la dernière date de plus de 7 jours (jamais sur une base vide ni sur les données d'exemple).
-- **Tests** : 88 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
+- **Tests** : 89 tests unitaires sur la logique (séries, taux, planification, prochaine action, grille du tableau de bord, saisie des heures, sauvegarde, coach, amorces du journal, échéances, humeur du jour, point du jour, pays visités, globe, cartes des projets, tableaux, lecture et disposition des schémas, synchronisation entre plusieurs appareils simulés) et un parcours de bout en bout dans Chromium.
 
 ---
 
@@ -101,7 +101,7 @@ life-os/
 | `tasks` | tâches **et** événements importants (date, heure, durée, priorité, domaine, objectif lié, rappel) | id |
 | `goals` | objectifs (horizon jour/semaine/mois/année, perso/pro, étapes, échéance, prioritaire) | id |
 | `habits` / `habitLogs` | habitudes (quotidienne, jours fixes, n fois par semaine) et coches datées | id / `habitId\|date` |
-| `health` | une saisie par jour : sommeil, qualité, activité, eau, énergie, humeur | date |
+| `health` | une saisie par jour : sommeil, qualité, activité, énergie, humeur, qualité des repas (`waterGlasses`, ancienne saisie de l'eau, reste conservé et exporté) | date |
 | `timeLogs` | temps consacré par domaine de vie | id |
 | `books`, `learnings`, `skills` | lectures, formations, compétences (avec historique de niveau) | id |
 | `notes` | notes, idées, réflexions (étiquettes, épinglage) | id |
@@ -118,13 +118,13 @@ Six **domaines de vie** transverses (Personnel, Travail, Santé, Apprentissage, 
 
 | Page | Contenu | Interactions clés |
 |---|---|---|
-| **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/eau/énergie, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
+| **Tableau de bord** | bloc « Votre journée » (prochaine action, avancement, énergie), tâches du jour, habitudes du jour, objectifs prioritaires, sommeil/repas, progression hebdomadaire, compteur de régularité, événements, journal rapide, coach | cocher sans quitter la page ; **mode Personnaliser** : un plan de la grille où l'on déplace et masque les cartes, enregistré automatiquement ; trois tailles de cartes réparties en rangées toujours pleines (`packWidgets`) ; sur mobile, seules les deux premières cartes sont dépliées |
 | **Aujourd'hui** | progression, liste « À faire », planning horaire, suggestions, tâches à planifier | ajout rapide (Entrée), **réordonner par glisser-déposer** (souris, tactile, clavier), reporter à demain, navigation de jour en jour, **organisation automatique** dans les créneaux libres, report des retards |
-| **Point du jour** | l'unique écran de saisie quotidienne : sommeil, énergie, humeur, eau, activité, habitudes, quelques mots | tout est facultatif et enregistré au fur et à mesure dans `health`, `habitLogs` et `journal` ; jours passés modifiables ; le tableau de bord rappelle ce qui n'est pas encore noté |
+| **Point du jour** | l'unique écran de saisie quotidienne : sommeil, énergie, humeur, qualité des repas, activité, habitudes, quelques mots | tout est facultatif et enregistré au fur et à mesure dans `health`, `habitLogs` et `journal` ; jours passés modifiables ; le tableau de bord rappelle ce qui n'est pas encore noté |
 | **Calendrier** | mois complet : événements, avancement des tâches, score du jour, pages de journal, légende, événements du mois | sélection d'un jour → détail, ajout, accès au planning et au journal |
 | **Objectifs** | chiffres clés, filtres (derrière un bouton sur smartphone), cartes avec avancement, échéance et prochaine étape, réussites | déplier une carte pour ses étapes et ses actions, étapes cochables, avancement manuel sans étapes, épingler, atteindre, archiver, réactiver |
 | **Habitudes** | habitudes du jour, une ligne par habitude (semaine en cours, série, record, taux 30 j), **calendrier de régularité sur 26 semaines**, classement | cocher aujourd'hui ou corriger un jour passé, archiver sans perdre l'historique |
-| **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, activité, eau, note), temps consacré, évolution 7/30/90 jours, dont le graphique « Humeur et énergie » | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
+| **Santé & énergie** | saisie du jour (sommeil, qualité, énergie, humeur, qualité des repas, activité, note), temps consacré, évolution 7/30/90 jours, dont le graphique « Humeur et énergie » | enregistrement automatique, objectifs en lignes de référence, vue tableau de chaque graphique |
 | **Développement** | vue d'ensemble (en cours, objectifs liés, compétences, dernières réflexions), puis livres, formations, compétences (niveau actuel/visé), réflexions et bilans | progression de lecture, notes, historique de niveau |
 | **Journal** | page du jour (texte libre, amorces, 4 questions, humeur partagée avec Santé et lien vers son historique, note), historique avec recherche, notes et idées | enregistrement automatique (aussitôt si l'on change de jour ou de page), recherche plein texte, épinglage, étiquettes |
 | **Projets IA** | une carte par document, en éventail, avec photo facultative | glisser, flèches ou clavier pour faire défiler ; la carte de face ouvre son document ; photo réduite et enregistrée à part, annulable |

@@ -45,7 +45,7 @@ export default function SettingsPage() {
     const cols = {
       tasks: ['date', 'start', 'title', 'kind', 'priority', 'area', 'duration', 'done', 'notes'],
       habitLogs: ['date', 'habitId', 'done'],
-      health: ['date', 'sleepHours', 'sleepQuality', 'activityMinutes', 'activityType', 'waterGlasses', 'energy', 'mood', 'note'],
+      health: ['date', 'sleepHours', 'sleepQuality', 'activityMinutes', 'activityType', 'energy', 'mood', 'mealQuality', 'waterGlasses', 'note'],
       journal: ['date', 'mood', 'rating', 'content', 'wins', 'lessons', 'gratitude', 'tomorrow'],
       timeLogs: ['date', 'area', 'label', 'minutes'],
     }[table];
@@ -97,7 +97,6 @@ export default function SettingsPage() {
           </div>
           <div className="col gap-12 mt-16">
             <div className="setting"><span className="name">Sommeil visé</span><Stepper label="Sommeil visé" value={prefs.goals.sleep} step={0.5} min={4} max={12} format={(v) => `${String(v).replace('.', ',')} h`} onChange={(sleep) => setPrefs({ goals: { ...prefs.goals, sleep } })} /></div>
-            <div className="setting"><span className="name">Verres d'eau par jour</span><Stepper label="Verres d'eau par jour" value={prefs.goals.water} min={1} max={20} onChange={(water) => setPrefs({ goals: { ...prefs.goals, water } })} /></div>
             <div className="setting"><span className="name">Activité par jour</span><Stepper label="Activité par jour" value={prefs.goals.activity} step={5} min={5} max={240} format={(v) => `${v} min`} onChange={(activity) => setPrefs({ goals: { ...prefs.goals, activity } })} /></div>
           </div>
         </Card>
